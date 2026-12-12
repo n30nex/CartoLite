@@ -21,6 +21,15 @@ export function viewIcon(name: string): string {
   return `<svg class="view-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${ICONS[name] ?? ICONS.Labs}"/></svg>`;
 }
 
+const viewHints: Record<string, string> = {
+  Map: 'Live traffic on the map', Netgraph: 'Connections by region', Terminal: 'Text-mode map',
+  Chronoscope: 'A sculpture of recent traffic', Firehose: 'Packets in a physics box',
+  Pachinko: 'Sort packets by type',
+  'Fly 3D': 'Explore terrain and buildings', 'Packet Pond': 'Ripples on water',
+  'Firefly Meadow': 'Light trails at dusk', 'Mesh Loom': 'Woven connections',
+  'Little Mesh Villages': 'A village for each cluster',
+};
+
 /** Native disclosures keep grouped navigation usable with keyboard and touch. */
 export function createViewNavigation(view: CartoView, extras: ReadonlySet<string>, labs: boolean): HTMLElement {
   const nav = document.createElement('nav'); nav.className = 'dock-views'; nav.setAttribute('aria-label', 'Views');
@@ -28,6 +37,14 @@ export function createViewNavigation(view: CartoView, extras: ReadonlySet<string
     const a = (label === 'Netgraph' ? document.querySelector<HTMLAnchorElement>('#netgraph-link') : null) ?? document.createElement('a');
     a.href = path; a.className = 'control-button view-link'; a.innerHTML = viewIcon(icon) + `<span>${label}</span>`;
     a.setAttribute('aria-label', `Open CartoLite ${label === 'Map' ? 'map' : label}`);
+    if (viewHints[label]) {
+      const hint = document.createElement('small');
+      hint.className = 'view-hint';
+      hint.dataset.hint = viewHints[label];
+      hint.setAttribute('aria-hidden', 'true');
+      a.append(hint);
+      a.title = viewHints[label];
+    }
     if (active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     return a;
   };
@@ -48,6 +65,20 @@ export function createViewNavigation(view: CartoView, extras: ReadonlySet<string
       }
     });
     details.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const keys = ['ArrowUp', 'ArrowDown', 'Home', 'End'];
+      if (keys.includes(event.key) && (details.open || event.target === summary)) {
+        const items = [...list.querySelectorAll('a')];
+        if (!items.length) return;
+        event.preventDefault();
+        event.stopPropagation();
+        details.open = true;
+        const current = items.indexOf(document.activeElement as HTMLAnchorElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+          : event.key === 'ArrowUp' ? (current <= 0 ? items.length - 1 : current - 1)
+          : (current + 1) % items.length;
+        items[next]?.focus();
+      }
       if (event.key === 'Escape' && details.open) { event.preventDefault(); event.stopPropagation(); details.open = false; summary.focus(); }
     });
     return list;

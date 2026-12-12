@@ -147,7 +147,9 @@ async function start(): Promise<void> {
 
     unsubscribe = liveStore.subscribe((snapshot, changes) => {
       latestSnapshot = snapshot;
-      if (changes) activeExperiment?.applySnapshot({ ...snapshot, serverTime: trafficNow() });
+      if (changes && (changes.reset || currentDefinition.id !== 'firefly-meadow' || changes.nodes?.length)) {
+        activeExperiment?.applySnapshot({ ...snapshot, serverTime: trafficNow() });
+      }
       updateConnectionStatus(liveStore.snapshot);
     });
 
@@ -183,8 +185,9 @@ async function start(): Promise<void> {
         onStatus(event) {
           liveStore.updateStatus(event.status, event.seq);
         },
-        async recover() {
-          const snapshot = await fetchState();
+        async recover(signal) {
+          const snapshot = await fetchState(signal);
+          if (signal.aborted) return snapshot;
           metrics.reset();
           activeExperiment?.reset();
           liveStore.replace(snapshot);
@@ -300,7 +303,7 @@ async function switchExperiment(definition: ExperimentDefinition, snapshot: Read
   });
   activeExperiment = next;
   adaptiveEconomy = false; expensiveFrames = 0;
-  next.applySnapshot({ ...snapshot, serverTime: trafficNow() });
+  next.applySnapshot({ ...(latestSnapshot ?? snapshot), serverTime: trafficNow() });
   next.setPaused(effectivePause());
   resizeActiveExperiment();
   updateExperimentInformation(definition);
@@ -387,11 +390,11 @@ function resizeActiveExperiment(): void {
 }
 
 function startFrames(): void {
-  if (frameHandle !== undefined || document.hidden || destroyed) return;
+  if (frameHandle !== undefined || effectivePause() || destroyed) return;
   previousFrame = performance.now();
   const frame = (now: number): void => {
     frameHandle = undefined;
-    if (document.hidden || destroyed) return;
+    if (effectivePause() || destroyed) return;
     const delta = Math.min(100, Math.max(0, now - previousFrame));
     previousFrame = now;
     const started = performance.now();
@@ -422,6 +425,7 @@ function effectivePause(): boolean {
 
 function applyPauseState(sonifier: RouteSonifier): void {
   const paused = effectivePause();
+  if (paused) stopFrames(); else startFrames();
   activeExperiment?.setPaused(paused);
   sonifier.setPaused(paused);
 }

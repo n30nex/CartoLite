@@ -37,4 +37,13 @@
     <string name="renderer_detail">Android stopped the map display. Your display preferences are still available. Try again to reopen this view.</string>
     <string name="timeout_title">Taking longer than expected</string>
     <string name="timeout_detail">The live map has not finished loading. Check your connection or try again.</string>
+    <string name="start_flight">Fly 3D</string>
+    <string name="settings_title">App settings</string>
+    <string name="current_scene">Viewing %1$s</string>
+    <string name="close_settings">Done</string>
+    <string name="startup_choice">Start view · %1$s</string>
+    <string name="network_name">MESHCORE CANADA</string>
+    <string name="shortcut_graph">Netgraph</string>
+    <string name="shortcut_flight">Fly 3D</string>
+    <string name="shortcut_terminal">Terminal</string>
 </resources>

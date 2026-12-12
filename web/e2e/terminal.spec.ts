@@ -167,14 +167,40 @@ test('Terminal stays interactive while its graphics programs prepare', async ({p
   test.skip(info.project.name!=='desktop');
   await visualFixture(page);
   await page.addInitScript(()=>{
-    (window as any).holdTerminalPrograms=true;
-    const original=WebGL2RenderingContext.prototype.getProgramParameter;
-    WebGL2RenderingContext.prototype.getProgramParameter=function(program,pname){
-      if(pname===0x91b1&&(window as any).holdTerminalPrograms&&(this.getAttachedShaders(program)??[]).some(shader=>this.getShaderSource(shader)?.includes('terminal_scene')))return false;
-      return original.call(this,program,pname);
+    // Hosted software drivers need not expose KHR_parallel_shader_compile.
+    // Mark only CartoLite programs at attachment time, without reflection that
+    // may itself wait for completion. Leave every other graphics query native.
+    const gl = WebGL2RenderingContext.prototype;
+    const extension = gl.getExtension, source = gl.shaderSource;
+    const attach = gl.attachShader, parameter = gl.getProgramParameter;
+    const fragments = new WeakSet<WebGLShader>(), programs = new WeakSet<WebGLProgram>();
+    const completion = 0x91b1;
+    (window as any).holdTerminalPrograms = true;
+    gl.getExtension = function (name: string) {
+      const result = extension.call(this, name);
+      return name === 'KHR_parallel_shader_compile' && !result ? { COMPLETION_STATUS_KHR: completion } : result;
+    } as typeof gl.getExtension;
+    gl.shaderSource = function (shader, text) {
+      if (text.includes('terminal_scene')) fragments.add(shader);
+      source.call(this, shader, text);
+    };
+    gl.attachShader = function (program, shader) {
+      if (fragments.has(shader)) programs.add(program);
+      attach.call(this, program, shader);
+    };
+    gl.getProgramParameter = function (program, pname) {
+      if (pname === completion) {
+        if (programs.has(program)) {
+          document.documentElement.dataset.terminalPolled = 'true';
+          return !(window as any).holdTerminalPrograms;
+        }
+        if (!extension.call(this, 'KHR_parallel_shader_compile')) return true;
+      }
+      return parameter.call(this, program, pname);
     };
   });
   await page.goto('/terminal/');
+  await expect(page.locator('html')).toHaveAttribute('data-terminal-polled','true');
   await expect(page.locator('#map')).toHaveAttribute('data-terminal-renderer','preparing');
   await expect(page.locator('html')).toHaveAttribute('data-fixture-streams-active','1');
   await page.locator('#find-button').click();await page.locator('#node-search').fill('Visual');
@@ -183,6 +209,23 @@ test('Terminal stays interactive while its graphics programs prepare', async ({p
   await page.keyboard.press('Escape');
   await page.evaluate(()=>(window as any).holdTerminalPrograms=false);
   await expect(page.locator('#map')).toHaveAttribute('data-terminal-renderer','webgl2');
+  await expect(page.locator('#terminal-flight-button')).toBeEnabled();
+  await expect(page.locator('html')).toHaveAttribute('data-fixture-streams-active','1');
+});
+
+test('Terminal starts with native shader checks when parallel compilation is unavailable', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop');
+  await visualFixture(page);
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const extension = gl.getExtension;
+    gl.getExtension = function (name: string) {
+      if (name === 'KHR_parallel_shader_compile') return null;
+      return extension.call(this, name);
+    } as typeof gl.getExtension;
+  });
+  await page.goto('/terminal/');
+  await expect(page.locator('#map')).toHaveAttribute('data-terminal-renderer','webgl2',{timeout:10_000});
   await expect(page.locator('#terminal-flight-button')).toBeEnabled();
   await expect(page.locator('html')).toHaveAttribute('data-fixture-streams-active','1');
 });

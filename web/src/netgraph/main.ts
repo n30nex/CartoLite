@@ -357,8 +357,9 @@ async function start(): Promise<void> {
       onStatus(event) {
         liveStore.updateStatus(event.status, event.seq);
       },
-      async recover() {
-        const snapshot = await fetchState();
+      async recover(signal) {
+        const snapshot = await fetchState(signal);
+        if (signal.aborted) return snapshot;
         if (disposed) return snapshot;
         pendingRegions = graph.retainAreaAssignments(snapshot.nodes);
         liveStore.replace(snapshot);
@@ -446,6 +447,7 @@ async function start(): Promise<void> {
     });
     minuteTimer = window.setInterval(() => {
       if (document.hidden) return;
+      refreshSearch();
       graph.refreshRouteWindow();
       updateSummary();
       if (selectedNodeID || selectedRouteIDs.length) renderInspector();

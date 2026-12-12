@@ -48,3 +48,30 @@ html:root:is([data-terminal],[data-fly3d]) .terminal-flight-toggle:disabled { bo
   .flight-settings { margin-top:4px; }
   .flight-help,.flight-note { display:none; }
 }
+
+/* On narrow flights the pad spans the map. Keep the credits in the top
+   control row, clear of the native settings button as well as the legend. */
+@media (max-width:440px) {
+  html:root[data-cinematic][data-terminal-flight] { --flight-end:64px; }
+  html:root[data-cinematic][data-terminal-flight][data-native-app] { --flight-end:120px; }
+  html:root[data-cinematic][data-terminal-flight] .maplibregl-ctrl-bottom-right {
+    top:max(12px,env(safe-area-inset-top)); right:var(--flight-end); bottom:auto; z-index:14;
+  }
+  html:root[data-cinematic][data-terminal-flight] .maplibregl-ctrl-attrib { margin:0; }
+  html:root[data-cinematic][data-terminal-flight] .maplibregl-compact-show {
+    max-width:calc(100vw - var(--flight-end) - 10px);
+  }
+  html:root[data-cinematic][data-terminal-flight] .topbar {
+    max-width:calc(100% - var(--flight-end) - 64px); gap:4px; padding-inline:4px;
+  }
+  html:root[data-terminal-flight] .status { min-width:0; }
+  html:root[data-terminal-flight] #status-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  html:root[data-terminal-flight][data-native-app] .traffic-meter { display:none; }
+}
+@media (max-width:900px),(pointer:coarse) {
+  html:root[data-terminal-flight] .terminal-flight-hud {
+    top:max(64px,calc(env(safe-area-inset-top) + 56px));
+    max-height:calc(100% - var(--dock-height,54px) - var(--dock-bottom,8px) - 76px - env(safe-area-inset-top));
+  }
+  html:root[data-fly3d] .terminal-flight-hud button { border-radius:var(--radius-control); }
+}

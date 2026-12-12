@@ -15,9 +15,12 @@ export function mapFlight(view: LiveMap, animator: PacketAnimator, callbacks: { 
   const map = view.map, canvas = map.getCanvas(), root = document.documentElement;
   const terminal = presentation === 'terminal';
   let autoStart = !terminal;
+  const touch = matchMedia('(pointer:coarse)');
+  const guidance = () => touch.matches ? 'Drag to look · Hold arrows to move · −/+ for height'
+    : 'Drag to look · WASD move · Q/E height';
   const button = document.createElement('button'); button.id = 'terminal-flight-button'; button.type = 'button';
   button.className = 'control-button terminal-flight-toggle'; button.innerHTML = '<span aria-hidden="true">◇</span><span>Fly 3D</span>';
-  button.setAttribute('aria-label',terminal?'Toggle Terminal 3D flight':'Toggle map flight'); button.setAttribute('aria-pressed','false'); button.setAttribute('aria-controls','terminal-flight-hud');
+  button.setAttribute('aria-label',terminal?'Fly 3D in Terminal':'Fly 3D on the map'); button.setAttribute('aria-pressed','false'); button.setAttribute('aria-controls','terminal-flight-hud');
   button.title = terminal?'Fly around the ASCII map in 3D':'Fly around the map in 3D'; button.disabled = true;
   document.querySelector('#terrain-shortcut')!.before(button);
   const hud = document.createElement('section'); hud.id = 'terminal-flight-hud'; hud.className = 'terminal-flight-hud glass'; hud.hidden = true; hud.setAttribute('aria-label',terminal?'Terminal flight controls':'Map flight controls');
@@ -144,7 +147,7 @@ export function mapFlight(view: LiveMap, animator: PacketAnimator, callbacks: { 
     pose={...pose,lng:behind[0],lat:behind[1],altitude:Math.max(elevation,eyeGround??elevation)+240,pitch:60};
     map.setCenterClampedToGround(false);map.setMaxPitch(175);map.setMaxZoom(20);map.setMaxBounds(null);
     animator.projection.setCameraClip(at=>{const z=ground(at);return z===undefined?-Infinity:flightDepth(pose,at,z);});
-    stateText.textContent=flat?'Flat flight · terrain unavailable':'Drag to look. Focus the map to use flight keys.';
+    stateText.textContent=flat?'Flat flight · terrain unavailable':guidance();
     hud.querySelector<HTMLButtonElement>('[data-retry]')!.hidden=!flat;
     hud.querySelectorAll<HTMLButtonElement>('[data-move],[data-look]').forEach(b=>b.disabled=false);
     camera();nodeLayer();chrome();callbacks.changed();canvas.focus({preventScroll:true});request();
@@ -170,6 +173,9 @@ export function mapFlight(view: LiveMap, animator: PacketAnimator, callbacks: { 
     enabled=handlers.map(h=>h.isEnabled());handlers.forEach(h=>h.disable());
     controlled=[...document.querySelectorAll<HTMLButtonElement|HTMLInputElement>(CONTROLLED)].map(element=>({element,disabled:element.disabled,pressed:element.getAttribute('aria-pressed')}));
     active=true;ignoreClick=false;restoreCamera=false;root.dataset.terminalFlight='true';button.setAttribute('aria-pressed','true');hud.hidden=false;
+    button.querySelector('span:last-child')!.textContent='Land';
+    button.setAttribute('aria-label',terminal?'Land in Terminal':'Land on the map');
+    button.title='End flight and restore the map camera';
     pose.bearing=saved.bearing;
     const nodes=view.getTerminalNodeFeatures().features, chosen=nodes.find(n=>String(n.id)===view.getSelectedNodeID());
     let target=chosen?.geometry.coordinates, closest=Infinity;
@@ -179,6 +185,9 @@ export function mapFlight(view: LiveMap, animator: PacketAnimator, callbacks: { 
   function stop(removing=false) {
     if(!active)return;active=false;loading=false;ignoreClick=false;restoreCamera=false;clearInput();clearTimeout(loadingTimer);clearTimeout(detailTimer);loadingTimer=detailTimer=0;
     animator.projection.setCameraClip();button.setAttribute('aria-pressed','false');hud.hidden=true;
+    button.querySelector('span:last-child')!.textContent='Fly 3D';
+    button.setAttribute('aria-label',terminal?'Fly 3D in Terminal':'Fly 3D on the map');
+    button.title=terminal?'Fly around the ASCII map in 3D':'Fly around the map in 3D';
     for(const {element,disabled,pressed} of controlled){element.disabled=disabled;if(pressed!==null)element.setAttribute('aria-pressed',pressed);}controlled=[];
     if(!removing&&saved){
       if(map.getLayer(LAYER))map.removeLayer(LAYER);if(map.getSource(SOURCE))map.removeSource(SOURCE);
@@ -209,7 +218,7 @@ export function mapFlight(view: LiveMap, animator: PacketAnimator, callbacks: { 
       if(floor===undefined){blockedTerrain=true;}else pose={...next,altitude:Math.max(floor+FLIGHT_CLEARANCE,next.altitude)};
     }
     if(restoreCamera||looked||moving&&!blockedTerrain){restoreCamera=false;camera();}
-    if(now-uiAt>250){uiAt=now;const floor=ground([pose.lng,pose.lat]);position.value=`${pose.lat.toFixed(4)}, ${pose.lng.toFixed(4)} · ${Math.round(pose.altitude)} m MSL${floor===undefined?'':` · ${Math.round(pose.altitude-floor)} m clearance`}`;const message=blockedTerrain?'Terrain loading here. Look toward the ground to continue.':flat?'Flat flight · terrain unavailable':'Drag to look · WASD move · Q/E height';if(stateText.textContent!==message)stateText.textContent=message;}
+    if(now-uiAt>250){uiAt=now;const floor=ground([pose.lng,pose.lat]);position.value=`${pose.lat.toFixed(4)}, ${pose.lng.toFixed(4)} · ${Math.round(pose.altitude)} m MSL${floor===undefined?'':` · ${Math.round(pose.altitude-floor)} m clearance`}`;const message=blockedTerrain?'Terrain loading here. Look toward the ground to continue.':flat?'Flat flight · terrain unavailable':guidance();if(stateText.textContent!==message)stateText.textContent=message;}
     nodeLayer(now);if(moving)request();else if(!dragging){last=0;settleDetail();}
   }
   const toggle=()=>active?stop():enter();button.addEventListener('click',toggle);

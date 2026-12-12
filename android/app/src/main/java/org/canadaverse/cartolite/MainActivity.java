@@ -19,7 +19,8 @@ import android.os.Bundle;
 import android.os.Parcel;
 import android.os.SystemClock;
 import android.view.Gravity;
-import android.view.Menu;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.RippleDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -42,7 +43,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.PopupMenu;
+import android.widget.ImageButton;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -55,11 +56,11 @@ public class MainActivity extends Activity {
     private static final int ACCENT = Color.rgb(91, 232, 208);
     private static final long RESUME_SIGNAL_DELAY_MS = 180L;
     private static final long LOAD_TIMEOUT_MS = 30000L;
-    private static final String RESUME_SCRIPT = "(function(){"
-            + "window.dispatchEvent(new Event('pageshow'));"
-            + "if(navigator.onLine){window.dispatchEvent(new Event('online'));}"
-            + "document.dispatchEvent(new Event('visibilitychange'));"
-            + "})();";
+    private static final String RESUME_SCRIPT =
+            "if(!document.hidden&&navigator.onLine&&"
+            + "window.dispatchEvent(new Event('cartolite-resume',{cancelable:true})))"
+            + "window.dispatchEvent(new Event('online'));";
+    private SettingsSheet settingsSheet;
 
     private WebView webView;
     private FrameLayout webContainer;
@@ -152,7 +153,7 @@ public class MainActivity extends Activity {
         connectionOverlay = new ScrollView(this);
         connectionOverlay.setId(R.id.connection_panel);
         connectionOverlay.setFillViewport(true);
-        connectionOverlay.setBackgroundColor(BACKGROUND);
+        connectionOverlay.setBackgroundResource(R.drawable.launch_background);
         LinearLayout center = new LinearLayout(this);
         center.setGravity(Gravity.CENTER);
         center.setPadding(dp(16), dp(16), dp(16), dp(16));
@@ -162,7 +163,7 @@ public class MainActivity extends Activity {
         connectionPanel = new LinearLayout(this);
         connectionPanel.setOrientation(LinearLayout.VERTICAL);
         connectionPanel.setGravity(Gravity.CENTER_HORIZONTAL);
-        connectionPanel.setPadding(dp(28), dp(30), dp(28), dp(30));
+        connectionPanel.setPadding(dp(22), dp(24), dp(22), dp(22));
         GradientDrawable panelBackground = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 new int[]{Color.rgb(8, 26, 32), PANEL});
@@ -172,8 +173,16 @@ public class MainActivity extends Activity {
 
         ImageView mark = new ImageView(this);
         mark.setImageResource(R.drawable.ic_cartolite_mark);
-        mark.setContentDescription(getString(R.string.app_name));
-        connectionPanel.addView(mark, linearParams(dp(92), dp(92), 0, 0, 0, dp(16)));
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        connectionPanel.addView(mark, linearParams(dp(76), dp(76), 0, 0, 0, dp(4)));
+        TextView network = new TextView(this);
+        network.setText(R.string.network_name);
+        network.setTextColor(ACCENT);
+        network.setLetterSpacing(0.15f);
+        network.setTextSize(11);
+        network.setGravity(Gravity.CENTER);
+        connectionPanel.addView(network, linearParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, dp(10)));
 
         connectionTitle = new TextView(this);
         connectionTitle.setText(R.string.connecting_title);
@@ -198,9 +207,11 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 0, 0, 0, dp(18)));
 
-        progress = new ProgressBar(this);
-        progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ACCENT));
-        connectionPanel.addView(progress, linearParams(dp(36), dp(36), 0, 0, 0, dp(12)));
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        progress.setProgressBackgroundTintList(ColorStateList.valueOf(Color.rgb(36, 61, 71)));
+        connectionPanel.addView(progress, linearParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(8), dp(12), 0, dp(12), dp(8)));
 
         retryButton = new Button(this);
         retryButton.setId(R.id.retry_button);
@@ -209,16 +220,16 @@ public class MainActivity extends Activity {
         retryButton.setTextSize(15);
         retryButton.setAllCaps(false);
         retryButton.setMinHeight(dp(48));
-        retryButton.setPadding(dp(24), 0, dp(24), 0);
+        retryButton.setPadding(dp(24), dp(8), dp(24), dp(8));
         GradientDrawable retryBackground = new GradientDrawable();
         retryBackground.setColor(ACCENT);
         retryBackground.setCornerRadius(dp(14));
-        retryButton.setBackground(retryBackground);
+        retryButton.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000), retryBackground, null));
         retryButton.setVisibility(View.GONE);
         retryButton.setOnClickListener(view -> loadPage(currentUrl));
         connectionPanel.addView(retryButton, linearParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(48),
+                ViewGroup.LayoutParams.WRAP_CONTENT,
                 0, 0, 0, 0));
 
         browserButton = new Button(this);
@@ -240,6 +251,7 @@ public class MainActivity extends Activity {
         webContainer.addView(connectionOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         webContainer.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (settingsSheet != null) settingsSheet.fit(right - left);
             int width = Math.min(dp(390), Math.max(dp(100), right - left - dp(32)));
             if (connectionPanel.getLayoutParams().width != width) {
                 connectionPanel.getLayoutParams().width = width;
@@ -255,16 +267,18 @@ public class MainActivity extends Activity {
         webContainer.addView(loadProgress, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(4), Gravity.TOP));
 
-        Button appButton = new Button(this);
+        ImageButton appButton = new ImageButton(this);
         appButton.setId(R.id.app_button);
-        appButton.setText("⋮");
-        appButton.setTextColor(PRIMARY);
-        appButton.setTextSize(22);
-        appButton.setMinHeight(dp(48));
-        appButton.setMinimumWidth(dp(48));
-        appButton.setPadding(0, 0, 0, 0);
-        appButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(PANEL));
+        appButton.setImageResource(R.drawable.ic_settings);
+        appButton.setElevation(dp(4));
+        appButton.setPadding(dp(12), dp(12), dp(12), dp(12));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(PANEL);
+        background.setCornerRadius(dp(16));
+        background.setStroke(dp(1), 0x605be8d0);
+        appButton.setBackground(new RippleDrawable(ColorStateList.valueOf(0x335be8d0), background, null));
         appButton.setContentDescription(getString(R.string.app_options_description));
+        appButton.setTooltipText(getString(R.string.app_options_description));
         appButton.setOnClickListener(this::showAppOptions);
         FrameLayout.LayoutParams options = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.END);
         options.setMargins(dp(8), dp(8), dp(8), 0);
@@ -287,6 +301,7 @@ public class MainActivity extends Activity {
         if (!NavigationPolicy.isTrusted(url) || isFinishing() || isDestroyed()) {
             return;
         }
+        if (settingsSheet != null) settingsSheet.dismiss();
         if (webView == null) {
             createWebView();
             configureWebView();
@@ -299,64 +314,62 @@ public class MainActivity extends Activity {
         webView.loadUrl(url);
     }
 
+    final SettingsSheet currentSettings() { return settingsSheet; }
+
     private void showAppOptions(View anchor) {
-        PopupMenu popup = new PopupMenu(this, anchor);
-        Menu menu = popup.getMenu();
-        menu.add(0, 1, 0, R.string.keep_awake).setCheckable(true)
-                .setChecked(preferences.getBoolean("keep_awake", true));
-        menu.add(0, 2, 3, R.string.reload);
-        menu.add(0, 3, 5, R.string.open_browser);
-        menu.add(0, 4, 6, R.string.about_app);
-        menu.add(0, 5, 1, R.string.fullscreen).setCheckable(true)
-                .setChecked(preferences.getBoolean("fullscreen", true));
-        menu.add(0, 6, 2, R.string.start_view);
-        menu.add(0, 7, 4, R.string.share_view);
-        popup.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 1:
-                    preferences.edit().putBoolean("keep_awake", !item.isChecked()).apply();
-                    applyKeepAwake();
-                    return true;
-                case 2:
-                    if (webView == null || loadFailed) loadPage(currentUrl);
-                    else { webView.stopLoading(); showConnecting(); webView.reload(); }
-                    return true;
-                case 3: openExternalWebLink(currentUrl); return true;
-                case 4:
-                    new AlertDialog.Builder(this).setTitle(R.string.about_app)
-                            .setMessage(getString(R.string.about_detail, BuildConfig.VERSION_NAME))
-                            .setPositiveButton(android.R.string.ok, null).show();
-                    return true;
-                case 5:
-                    preferences.edit().putBoolean("fullscreen", !item.isChecked()).apply();
-                    configureImmersiveWindow();
-                    webContainer.requestApplyInsets();
-                    return true;
-                case 6: chooseStartView(); return true;
-                case 7:
-                    Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_TEXT, NavigationPolicy.CANADA_URL + NavigationPolicy.viewPath(currentUrl));
-                    try { startActivity(Intent.createChooser(share, getString(R.string.share_view))); }
-                    catch (ActivityNotFoundException ignored) {
-                        Toast.makeText(this, R.string.no_share_target, Toast.LENGTH_SHORT).show();
-                    }
-                    return true;
-                default: return false;
-            }
+        if (settingsSheet != null || isFinishing() || isDestroyed()) return;
+        hideKeyboard();
+        SettingsSheet sheet = new SettingsSheet(this, preferences, currentUrl);
+        settingsSheet = sheet;
+        Button start = sheet.action(R.string.start_view, this::chooseStartView);
+        start.setId(R.id.start_view_choice);
+        NavigationPolicy.Destination saved = NavigationPolicy.Destination.saved(preferences.getString("start_view", "last"));
+        start.setText(getString(R.string.startup_choice, getString(saved == null ? R.string.start_last : saved.title)));
+        sheet.toggle(R.id.awake_switch, R.string.keep_awake, "keep_awake", this::applyKeepAwake);
+        sheet.toggle(R.id.fullscreen_switch, R.string.fullscreen, "fullscreen", () -> {
+            configureImmersiveWindow();
+            webContainer.requestApplyInsets();
         });
-        popup.show();
+        sheet.action(R.string.share_view, this::shareView);
+        sheet.action(R.string.open_browser, () -> openExternalWebLink(currentUrl));
+        sheet.action(R.string.reload, () -> {
+            if (webView == null || loadFailed) loadPage(currentUrl);
+            else { webView.stopLoading(); showConnecting(); webView.reload(); }
+        });
+        sheet.action(R.string.about_app, () -> new AlertDialog.Builder(this).setTitle(R.string.about_app)
+                .setMessage(getString(R.string.about_detail, BuildConfig.VERSION_NAME))
+                .setPositiveButton(android.R.string.ok, null).show());
+        sheet.setOnDismissListener(ignored -> {
+            if (settingsSheet == sheet) settingsSheet = null;
+            if (!isDestroyed() && anchor.isAttachedToWindow()) anchor.requestFocus();
+        });
+        sheet.show();
+        sheet.fit(webContainer.getWidth());
+    }
+
+    private void shareView() {
+        Intent share = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, NavigationPolicy.CANADA_URL + NavigationPolicy.viewPath(currentUrl));
+        try { startActivity(Intent.createChooser(share, getString(R.string.share_view))); }
+        catch (ActivityNotFoundException ignored) {
+            Toast.makeText(this, R.string.no_share_target, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void chooseStartView() {
-        String[] values = {"last", "", "netgraph/", "terminal/", "chronoscope/", "firehose/", "pachinko/", "labs/"};
-        String[] labels = {getString(R.string.start_last), getString(R.string.start_map),
-                getString(R.string.start_netgraph), getString(R.string.start_terminal), getString(R.string.start_chronoscope), getString(R.string.start_firehose), getString(R.string.start_pachinko), getString(R.string.start_labs)};
+        NavigationPolicy.Destination[] views = NavigationPolicy.Destination.values();
+        String[] labels = new String[views.length + 1];
+        labels[0] = getString(R.string.start_last);
         String selected = preferences.getString("start_view", "last");
         int checked = 0;
-        for (int i = 0; i < values.length; i++) if (values[i].equals(selected)) checked = i;
+        for (int i = 0; i < views.length; i++) {
+            labels[i + 1] = getString(views[i].title);
+            if (views[i].path.equals(selected)) checked = i + 1;
+        }
         new AlertDialog.Builder(this).setTitle(R.string.start_view)
                 .setSingleChoiceItems(labels, checked, (dialog, which) -> {
-                    preferences.edit().putString("start_view", values[which]).apply();
+                    String path = which == 0 ? "last" : views[which - 1].path;
+                    preferences.edit().putString("start_view", path).apply();
                     dialog.dismiss();
                 }).setNegativeButton(android.R.string.cancel, null).show();
     }
@@ -467,10 +480,10 @@ public class MainActivity extends Activity {
         loadFailed = false;
         timedOut = false;
         retryOnNetwork = false;
-        String path = NavigationPolicy.viewPath(currentUrl);
-        int name = "netgraph/".equals(path) ? R.string.start_netgraph : "terminal/".equals(path) ? R.string.start_terminal : "chronoscope/".equals(path) ? R.string.start_chronoscope : "firehose/".equals(path) ? R.string.start_firehose : "pachinko/".equals(path) ? R.string.start_pachinko : "labs/".equals(path) ? R.string.start_labs : R.string.start_map;
+        int name = NavigationPolicy.Destination.fromUrl(currentUrl).title;
         connectionTitle.setText(getString(R.string.opening_view, getString(name)));
         connectionDetail.setText(R.string.connecting_detail);
+        progress.setProgress(0);
         progress.setVisibility(View.VISIBLE);
         retryButton.setVisibility(View.GONE);
         browserButton.setVisibility(View.GONE);
@@ -497,10 +510,17 @@ public class MainActivity extends Activity {
         retryButton.setVisibility(View.VISIBLE);
         browserButton.setVisibility(title == R.string.security_title ? View.GONE : View.VISIBLE);
         loadProgress.setVisibility(View.GONE);
-        if (webView != null) webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        if (webView != null) {
+            webView.animate().cancel();
+            webView.setAlpha(0f);
+            webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
         connectionOverlay.animate().cancel();
         connectionOverlay.setAlpha(1f);
         connectionOverlay.setVisibility(View.VISIBLE);
+        connectionPanel.setTranslationY(dp(12));
+        connectionPanel.animate().translationY(0f).setDuration(180L).start();
+        retryButton.requestFocus();
     }
 
     private void hideKeyboard() {
@@ -512,12 +532,17 @@ public class MainActivity extends Activity {
     }
 
     private void revealPage() {
-        if (loadFailed || webView == null) return;
+        if (loadFailed || pageVisible || webView == null) return;
         pageVisible = true;
         hadContent = true;
         webContainer.removeCallbacks(loadTimeout);
         preferences.edit().putString("last_view", NavigationPolicy.viewPath(currentUrl)).apply();
-        webView.animate().alpha(1f).setDuration(220L).start();
+        webView.animate().cancel();
+        if (webView.getAlpha() < 1f) {
+            webView.setTranslationY(dp(8));
+            webView.animate().alpha(1f).translationY(0f).setDuration(200L)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
         webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         loadProgress.setVisibility(View.GONE);
         connectionOverlay.animate()
@@ -527,7 +552,6 @@ public class MainActivity extends Activity {
                     if (pageVisible && !loadFailed) connectionOverlay.setVisibility(View.GONE);
                 })
                 .start();
-        signalNativeResume();
     }
 
     private void openExternalWebLink(String url) {
@@ -694,6 +718,7 @@ public class MainActivity extends Activity {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
             backRegistered = false;
         }
+        if (settingsSheet != null) settingsSheet.dismiss();
         webContainer.removeCallbacks(loadTimeout);
         connectionOverlay.animate().cancel();
         if (networkCallback != null && connectivityManager != null) {
@@ -813,6 +838,7 @@ public class MainActivity extends Activity {
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
             if (view != webView) return true;
             view.removeCallbacks(resumeRunnable);
+            view.animate().cancel();
             ViewGroup parent = (ViewGroup) view.getParent();
             if (parent != null) {
                 parent.removeView(view);
@@ -832,7 +858,8 @@ public class MainActivity extends Activity {
             super.onProgressChanged(view, newProgress);
             if (view == webView && !pageVisible && !loadFailed) {
                 connectionDetail.setText(getString(R.string.loading_progress, newProgress));
-                loadProgress.setProgress(newProgress);
+                progress.setProgress(newProgress, true);
+                loadProgress.setProgress(newProgress, true);
             }
         }
 

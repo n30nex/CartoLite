@@ -19,26 +19,50 @@ final class NavigationPolicy {
         return secureUri(rawUrl) != null;
     }
 
-    static String viewPath(String rawUrl) {
-        URI uri = isTrusted(rawUrl) ? secureUri(rawUrl) : null;
-        if (uri != null && ("/netgraph/".equals(uri.getPath()) || "/netgraph".equals(uri.getPath()))) {
-            return "netgraph/";
+    // Only canonical paths may become persisted or shared view links.
+    enum Destination {
+        MAP("", R.string.start_map), NETGRAPH("netgraph/", R.string.start_netgraph),
+        TERMINAL("terminal/", R.string.start_terminal), FLIGHT("fly-3d/", R.string.start_flight),
+        CHRONOSCOPE("chronoscope/", R.string.start_chronoscope), FIREHOSE("firehose/", R.string.start_firehose),
+        PACHINKO("pachinko/", R.string.start_pachinko), LABS("labs/", R.string.start_labs);
+
+        final String path;
+        final int title;
+
+        Destination(String path, int title) {
+            this.path = path;
+            this.title = title;
         }
-        if (uri != null && ("/labs/".equals(uri.getPath()) || "/labs".equals(uri.getPath()))) return "labs/";
-        if (uri != null && ("/terminal/".equals(uri.getPath()) || "/terminal".equals(uri.getPath()))) return "terminal/";
-        if (uri != null && ("/chronoscope/".equals(uri.getPath()) || "/chronoscope".equals(uri.getPath()))) return "chronoscope/";
-        if (uri != null && ("/firehose/".equals(uri.getPath()) || "/firehose".equals(uri.getPath()))) return "firehose/";
-        if (uri != null && ("/pachinko/".equals(uri.getPath()) || "/pachinko".equals(uri.getPath()))) return "pachinko/";
-        return "";
+
+        static Destination saved(String path) {
+            for (Destination view : values()) if (view.path.equals(path)) return view;
+            return null;
+        }
+
+        static Destination fromUrl(String rawUrl) {
+            URI uri = isTrusted(rawUrl) ? secureUri(rawUrl) : null;
+            if (uri == null) return MAP;
+            // Recognize escaped letters, but never treat escaped separators as
+            // part of a valid scene path.
+            String raw = uri.getRawPath();
+            if (raw == null || raw.contains("%2F") || raw.contains("%2f")) return MAP;
+            String path = uri.getPath();
+            if (path.length() <= 1) return MAP;
+            Destination view = saved(path.substring(1) + (path.endsWith("/") ? "" : "/"));
+            return view == null ? MAP : view;
+        }
+    }
+
+    static String viewPath(String rawUrl) {
+        return Destination.fromUrl(rawUrl).path;
     }
 
     static String lastViewUrl(String view) {
-        return CANADA_URL + ("netgraph/".equals(view) || "labs/".equals(view) || "terminal/".equals(view) || "chronoscope/".equals(view) || "firehose/".equals(view) || "pachinko/".equals(view) ? view : "");
+        return CANADA_URL + (Destination.saved(view) != null ? view : "");
     }
 
     static String startViewUrl(String preferredView, String lastView) {
-        return lastViewUrl("".equals(preferredView) || "netgraph/".equals(preferredView) || "labs/".equals(preferredView) || "terminal/".equals(preferredView) || "chronoscope/".equals(preferredView) || "firehose/".equals(preferredView) || "pachinko/".equals(preferredView)
-                ? preferredView : lastView);
+        return lastViewUrl(Destination.saved(preferredView) != null ? preferredView : lastView);
     }
 
     private static int effectivePort(URI uri) {
