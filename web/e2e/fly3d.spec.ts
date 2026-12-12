@@ -55,6 +55,13 @@ test('Fly 3D touch controls stay inside a 320px phone and retain the full-detail
   await page.setViewportSize({width:320,height:720});await visualFixture(page,15.5,true);await page.goto('/fly-3d/');
   await expect(page.locator('#map')).toHaveAttribute('data-flight-state','flying',{timeout:30000});
   const hud=page.locator('#terminal-flight-hud');const box=await hud.boundingBox();expect(box!.x+box!.width).toBeLessThanOrEqual(320);
+  await expect(page.locator('#terminal-flight-button')).toContainText('Land');
+  await expect(hud.locator('.flight-state')).toContainText('Hold arrows');
+  const credit = page.locator('.maplibregl-ctrl-attrib-button');
+  await credit.click();
+  await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeVisible();
+  await credit.click();
+  await expect(page.locator('.maplibregl-ctrl-attrib-inner')).toBeHidden();
   await hud.locator('summary').click();await page.getByLabel('Flight detail',{exact:true}).selectOption('full');await hud.locator('summary').click();
   await page.screenshot({path:info.outputPath('fly3d-phone.png')});
   await page.reload();await expect(page.locator('#map')).toHaveAttribute('data-flight-state','flying',{timeout:30000});
