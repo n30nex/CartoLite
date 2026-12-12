@@ -1,5 +1,9 @@
 # CartoLite delivery roadmap
 
+## Performance and interface refresh (0.25.0)
+
+[Release scope and changes](releases/0.25.0.md). Check snapshot recovery, keyboard and mobile navigation, 7,000-route rendering, scene suspension and reconnect ordering during qualification. Compare retained data and interaction latency separately from frame rate.
+
 ## Flight performance and regular-map flight (Canada 0.24.0)
 
 [Plan and measurement notes](fly3d-performance-2026-11-12.md): share the geographic flight controller, add `/fly-3d/`, avoid unchanged route-window refreshes, and adapt map raster detail during slow movement while retaining every route/node and restoring sharpness at rest. The owner authorized Pi 5 builds on 12 November because Actions minutes were exhausted. Qualification and exact-image deployment evidence belong to the release record.

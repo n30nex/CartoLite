@@ -171,6 +171,7 @@ mountCinematicDock();
 void start();
 
 async function start(): Promise<void> {
+  const startup = new AbortController();
   let mapView: LiveMap | undefined;
   let animator: PacketAnimator | undefined;
   let sonifier: RouteSonifier | undefined;
@@ -394,6 +395,7 @@ async function start(): Promise<void> {
     });
     window.addEventListener('pagehide', (event) => {
       if (event.persisted) return;
+      startup.abort();
       if (trafficWakeTimer !== undefined) window.clearTimeout(trafficWakeTimer);
       if (followTimer !== undefined) window.clearInterval(followTimer);
       feed?.stop();
@@ -404,7 +406,8 @@ async function start(): Promise<void> {
       releaseScreenAwake();
     });
 
-    const initial = await fetchState();
+    const initial = await fetchState(startup.signal);
+    if (startup.signal.aborted) return;
     const requestedSelection = requestedNode();
     if (requestedSelection) liveMap.map.once('idle', () => liveMap.selectNodeByID(requestedSelection, false));
     const liveStore = new LiveStore(initial);
@@ -536,9 +539,10 @@ async function start(): Promise<void> {
 
     const updateStatus = (): void => {
       const display = activityLabel(liveStore.snapshot, streamConnected);
-      statusElement.dataset.state = display.state;
-      statusText.textContent = display.text;
-      statusElement.title = `${liveStore.snapshot.nodes.length} nodes · ${liveStore.snapshot.routes.length} routes`;
+      if (statusElement.dataset.state !== display.state) statusElement.dataset.state = display.state;
+      if (statusText.textContent !== display.text) statusText.textContent = display.text;
+      const title = `${liveStore.snapshot.nodes.length} nodes · ${liveStore.snapshot.routes.length} routes`;
+      if (statusElement.title !== title) statusElement.title = title;
     };
 
     liveStore.subscribe((state, changes) => {
@@ -599,7 +603,10 @@ async function start(): Promise<void> {
       },
       onPacket(event, replayed) {
         const packet = liveStore.applyPacket(event);
-        lastUpdate.textContent = formatUpdate(event.at);
+        if (!replayed) {
+          const updated = formatUpdate(event.at);
+          if (lastUpdate.textContent !== updated) lastUpdate.textContent = updated;
+        }
         if (!packet || replayed) return;
         liveAnimator.add(packet, { longHaul: potentialLongHaulPacket(packet) });
         const scheduled = uiPreferences.livePackets ? routeSonifier.play(packet) : 0;
@@ -610,9 +617,11 @@ async function start(): Promise<void> {
       onStatus(event) {
         liveStore.updateStatus(event.status, event.seq);
       },
-      async recover() {
-        const snapshot = await fetchState();
+      async recover(signal) {
+        const snapshot = await fetchState(signal);
+        if (signal.aborted) return snapshot;
         liveStore.replace(snapshot);
+        lastUpdate.textContent = formatUpdate(snapshot.status.lastPacketAt ?? snapshot.serverTime);
         return snapshot;
       },
       onError(error) {
@@ -652,6 +661,7 @@ async function start(): Promise<void> {
     });
     lastUpdate.textContent = formatUpdate(initial.serverTime);
   } catch (error) {
+    if (startup.signal.aborted) return;
     feed?.stop();
     store?.destroy();
     animator?.destroy();
@@ -728,9 +738,10 @@ function closeFindPanel(): void {
   nodeSearch.removeAttribute('aria-activedescendant');
 }
 
+const updateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 function formatUpdate(timestamp: number): string {
   if (!Number.isFinite(timestamp) || timestamp <= 0) return 'Waiting for live state…';
-  return new Date(timestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+  return updateFormat.format(timestamp);
 }
 
 function applyAppearanceChrome(): void {

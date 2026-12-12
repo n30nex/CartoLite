@@ -37,6 +37,38 @@ public class ShellTest {
         FixtureActivity.pendingResponse = null;
     }
 
+    @Test public void flightSurvivesNativeSettingsAndRecreation() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        context.getSharedPreferences("android", Context.MODE_PRIVATE).edit()
+                .putString("start_view", "fly-3d/").commit();
+        try (ActivityScenario<FixtureActivity> scenario = ActivityScenario.launch(FixtureActivity.class)) {
+            awaitPage(scenario);
+            scenario.onActivity(activity -> {
+                WebView web = activity.findViewById(R.id.web_view);
+                assertEquals(NavigationPolicy.CANADA_URL + "fly-3d/", web.getUrl());
+                activity.findViewById(R.id.app_button).performClick();
+                SettingsSheet sheet = activity.currentSettings();
+                assertNotNull(sheet);
+                assertTrue(sheet.isShowing());
+                assertTrue(((android.widget.Button) sheet.findViewById(R.id.start_view_choice))
+                        .getText().toString().contains(activity.getString(R.string.start_flight)));
+                sheet.findViewById(R.id.awake_switch).performClick();
+                assertEquals(0, activity.getWindow().getAttributes().flags
+                        & android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                sheet.findViewById(R.id.close_settings).performClick();
+                assertSame(web, activity.findViewById(R.id.web_view));
+            });
+            scenario.recreate();
+            awaitPage(scenario);
+            scenario.onActivity(activity -> {
+                assertEquals(NavigationPolicy.CANADA_URL + "fly-3d/",
+                        ((WebView) activity.findViewById(R.id.web_view)).getUrl());
+                assertFalse(activity.getSharedPreferences("android", Context.MODE_PRIVATE)
+                        .getBoolean("keep_awake", true));
+            });
+        }
+    }
+
     @Test public void restoresPachinkoAsTheLastView() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         context.getSharedPreferences("android", Context.MODE_PRIVATE).edit()

@@ -41,7 +41,7 @@ export interface LiveFeedHandlers {
   onNode(event: NodeEventV2): void;
   onPacket(event: PacketEventV2, replayed: boolean): void;
   onStatus(event: StatusEventV2): void;
-  recover(): Promise<StateV2>;
+  recover(signal: AbortSignal): Promise<StateV2>;
   onError(error: Error): void;
 }
 
@@ -51,6 +51,7 @@ export class LiveFeed {
   #seq: number;
   #replayThrough = 0;
   #recovering?: Promise<void>;
+  #recoveryAbort?: AbortController;
   #recoveryTimer?: number;
   #recoveryFailures = 0;
   #stopped = false;
@@ -66,12 +67,15 @@ export class LiveFeed {
   start(): void {
     if (this.#source || this.#stopped || this.#recovering || this.#recoveryTimer !== undefined) return;
     document.addEventListener('visibilitychange', this.#visibilityChanged);
+    window.addEventListener('cartolite-resume', this.#nativeResume);
     this.#connect();
   }
 
   stop(): void {
     this.#stopped = true;
+    this.#cancelRecovery();
     document.removeEventListener('visibilitychange', this.#visibilityChanged);
+    window.removeEventListener('cartolite-resume', this.#nativeResume);
     if (this.#recoveryTimer !== undefined) window.clearTimeout(this.#recoveryTimer);
     this.#recoveryTimer = undefined;
     this.#closeSource();
@@ -81,11 +85,18 @@ export class LiveFeed {
     return this.#requestRecovery();
   }
 
+  // Android may have already recovered through a real visibilitychange. A
+  // native wake signal should only replace a missing or interrupted stream.
+  #nativeResume = (): void => {
+    if (!this.#source || this.#source.readyState === EventSource.CLOSED) void this.#requestRecovery();
+  };
+
   #visibilityChanged = (): void => {
     if (!document.hidden) {
       void this.#requestRecovery();
       return;
     }
+    this.#cancelRecovery();
     // Rendering/audio are already paused by each view. Stop their data work as
     // well: a fresh snapshot on return replaces the hidden interval, silently.
     if (this.#recoveryTimer !== undefined) window.clearTimeout(this.#recoveryTimer);
@@ -185,28 +196,42 @@ export class LiveFeed {
     }
   }
 
+  #cancelRecovery(): void {
+    this.#recoveryAbort?.abort();
+    this.#recoveryAbort = undefined;
+    this.#recovering = undefined;
+  }
+
   #requestRecovery(): Promise<void> {
     if (this.#stopped || document.hidden) return Promise.resolve();
     if (this.#recovering) return this.#recovering;
     if (this.#recoveryTimer !== undefined) window.clearTimeout(this.#recoveryTimer);
     this.#recoveryTimer = undefined;
     this.#closeSource();
+    const controller = new AbortController();
+    this.#recoveryAbort = controller;
     let recovered = false;
     let recovery!: Promise<void>;
     recovery = Promise.resolve()
-      .then(() => this.#handlers.recover())
+      .then(() => {
+        if (!controller.signal.aborted) return this.#handlers.recover(controller.signal);
+        return undefined;
+      })
       .then((snapshot) => {
-        if (this.#stopped) return;
+        if (!snapshot || controller.signal.aborted) return;
         this.#bootId = snapshot.bootId;
         this.#seq = snapshot.seq;
         recovered = true;
       })
       .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
         this.#recoveryFailures += 1;
         this.#report(error);
       })
       .finally(() => {
-        if (this.#recovering === recovery) this.#recovering = undefined;
+        if (this.#recovering !== recovery) return;
+        this.#recovering = undefined;
+        this.#recoveryAbort = undefined;
         if (this.#stopped) return;
         if (recovered) this.#connect();
         else this.#scheduleRecovery();

@@ -8,4 +8,9 @@
     <item name="app_button" type="id" />
     <item name="load_progress" type="id" />
     <item name="browser_button" type="id" />
+    <item name="settings_sheet" type="id" />
+    <item name="start_view_choice" type="id" />
+    <item name="awake_switch" type="id" />
+    <item name="fullscreen_switch" type="id" />
+    <item name="close_settings" type="id" />
 </resources>

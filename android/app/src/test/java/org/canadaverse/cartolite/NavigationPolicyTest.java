@@ -7,6 +7,18 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public final class NavigationPolicyTest {
+    @Test public void everyViewRoundTripsWithoutSharingSelectionOrQuery() {
+        for (NavigationPolicy.Destination view : NavigationPolicy.Destination.values()) {
+            String url = NavigationPolicy.CANADA_URL + view.path;
+            assertEquals(view.path, NavigationPolicy.viewPath(url + "?node=synthetic#detail"));
+            assertEquals(url, NavigationPolicy.startViewUrl("last", view.path));
+            assertEquals(url, NavigationPolicy.startViewUrl(view.path, "pachinko/"));
+        }
+        assertEquals("fly-3d/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "fly-3d"));
+        assertEquals("", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "fly-3d%2F"));
+        assertEquals("", NavigationPolicy.viewPath("https://other.example/fly-3d/"));
+    }
+
     @Test public void pachinkoSharesRestoresAndStartsOnlyOnCanada() {
         assertEquals("pachinko/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "pachinko/?node=synthetic"));
         assertEquals("pachinko/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "pachinko"));
