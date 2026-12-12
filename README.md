@@ -1,6 +1,6 @@
 # CartoLite Canada
 
-[What changed in 0.25.0](docs/releases/0.25.0.md) · Press **/** to find a node. Use the view menu to explore the other live scenes.
+[What changed in 0.25.1](docs/releases/0.25.1.md) · Press **/** to find a node. Use the view menu to explore the other live scenes.
 
 **See and hear the Canadian MeshCore network in motion.**
 
@@ -40,7 +40,7 @@ The dock keeps **Map**, **Netgraph** and **Terminal** close at hand. **Experimen
 - **Phone-friendly:** one compact view picker, coordinated sheets, touch controls, reduced-motion support and recovery after sleep or a lost connection.
 - **A small service:** one Go process, bounded memory and one atomic topology checkpoint. No database, accounts, chat, visitor analytics or persistent packet history.
 
-Canada adds maintained MQTT region coverage, detailed region outlines and a local legend. Map uses CARTO vector tiles; optional terrain uses Mapterhorn and buildings use OpenFreeMap, with attribution retained.
+Canada adds maintained MQTT region coverage, detailed region outlines and a local legend. Map uses CARTO vector tiles; relief uses Mapzen and buildings use OpenFreeMap, with attribution retained.
 
 The **Canada-only Android app** wraps the hosted pages with immersive display, keep-awake and lifecycle recovery. Get the signed APK and installation details from [Canadaverse](https://canadaverse.org/cartolite/). The **1.2.0** update adds a native settings sheet and launcher shortcuts for Netgraph, Fly 3D and Terminal. Hosted scene changes arrive without an APK reinstall.
 

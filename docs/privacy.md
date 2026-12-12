@@ -16,6 +16,6 @@ The v1 sound record is read only for migration to the Aurora scene. Remembered s
 
 The node inspector uses DOM text nodes for labels and route context. Public labels are never inserted as HTML.
 
-Topography and 3D are off by default. Enabling either makes normal attributed elevation-tile requests from the visitor's browser to Mapterhorn; CartoLite adds no identifier, query, analytics, or packet data to those requests. The CARTO vector map retains its documented browser-network behavior. The optional region partition is served by CartoLite itself.
+New Map views enable Topo by default. The browser requests Mapzen elevation tiles for the visible area from `elevation-tiles-prod.s3.amazonaws.com`. The provider receives the visitor’s network address and requested tile coordinates. CartoLite adds no traffic data, browser keys or visitor identifiers. Turn off both Topo and 3D to stop new elevation requests. Terminal starts with both off. CARTO supplies vector geography. The optional region partition is served locally.
 
 The Android app requests only `INTERNET` and `ACCESS_NETWORK_STATE`, both normal permissions with no runtime prompt. It disables cookies, cleartext traffic, file and content access, cloud backup, device transfer, JavaScript bridges, and all WebView permission requests. Top-level navigation stays on the exact CartoLite HTTPS origin; deliberate external web links open in the visitor's browser. The APK contains no MQTT credentials, CARTO key, live state, visitor identifier, or update tracker.
