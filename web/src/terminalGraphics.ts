@@ -23,7 +23,7 @@ const INK = `int ink(vec3 c){
 }`;
 const CELLS = `#version 300 es
 precision highp float;precision highp int;
-uniform sampler2D terminal_scene;uniform vec2 grid;uniform int ascii;uniform bool depth;
+uniform sampler2D terminal_scene;uniform vec2 grid;uniform int ascii;uniform int dotRows;uniform bool depth;
 out vec4 result;
 ${INK}
 int at(vec2 p){return ink(texture(terminal_scene,clamp(p,vec2(0),vec2(1))).rgb);}
@@ -33,7 +33,9 @@ void main(){
  int mask=0,color=0,priority=-1,count=0;
  float lighting=0.;
  int bits[8]=int[8](1,8,2,16,4,32,64,128);
- for(int y=0;y<4;y++)for(int x=0;x<2;x++){
+ // Supply the row count at draw time so software drivers do not expand
+ // the entire neighbourhood classifier eight times on a cold shader link.
+ for(int y=0;y<dotRows;y++)for(int x=0;x<2;x++){
   vec2 p=(cell+vec2((float(x)+.5)/2.,(3.5-float(y))/4.))/grid;
   // Conservative coverage: thin roads/routes must not fall between dot centres.
   vec3 c=texture(terminal_scene,clamp(p,vec2(0),vec2(1))).rgb;
@@ -93,6 +95,16 @@ export function terminalGraphics(map: LibreMap, config: () => { columns: number;
   let framebuffer: WebGLFramebuffer | null = null, vao: WebGLVertexArrayObject | null = null;
   let locations: Record<string, WebGLUniformLocation | null>[] = [], width = 0, height = 0, columns = 0, rows = 0, disposed = false, lastLabels = 0;
   let uploadedPalette: Float32Array | undefined;
+  let settleFrame = 0;
+  // On a cold WebKit context the last tile can become available in the
+  // same frame as the first shader link. Recapture once after map idle,
+  // outside that render pass. A second idle cannot start another loop.
+  function recapture() {
+    settleFrame = requestAnimationFrame(() => {
+      settleFrame = 0;
+      if (!disposed && enabled() && map.getLayer(layer.id)) map.triggerRepaint();
+    });
+  }
   const metrics = map.getContainer().dataset;
   let atlasFont = '';
   let parallel: KHR_parallel_shader_compile | null = null, compileStarted = 0;
@@ -103,6 +115,9 @@ export function terminalGraphics(map: LibreMap, config: () => { columns: number;
       for (const s of shaders) gl.deleteShader(s);
       gl.deleteFramebuffer(framebuffer); gl.deleteVertexArray(vao);
     }
+    map.off('idle', recapture);
+    cancelAnimationFrame(settleFrame);
+    settleFrame = 0;
     uploadedPalette = undefined;
     programs = []; textures = []; shaders = []; locations = []; framebuffer = vao = null;
     width = height = columns = rows = 0; atlasFont='';
@@ -132,7 +147,7 @@ export function terminalGraphics(map: LibreMap, config: () => { columns: number;
     for(const s of shaders)if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw new Error('Terminal shader unavailable');
     for(const p of programs){
       if(!g.getProgramParameter(p,g.LINK_STATUS))throw new Error('Terminal program unavailable');
-      locations.push(Object.fromEntries(['terminal_scene','grid','ascii','cells','glyphs','viewport','colors[0]','mode','brightness','depth'].map(name => [name,g.getUniformLocation(p,name)])));
+      locations.push(Object.fromEntries(['terminal_scene','grid','ascii','dotRows','cells','glyphs','viewport','colors[0]','mode','brightness','depth'].map(name => [name,g.getUniformLocation(p,name)])));
     }
     for (const s of shaders) g.deleteShader(s); shaders = [];
     framebuffer = g.createFramebuffer(); vao = g.createVertexArray();
@@ -188,7 +203,7 @@ export function terminalGraphics(map: LibreMap, config: () => { columns: number;
         }
         g.viewport(0,0,columns,rows); g.useProgram(programs[0]!);
         const a=locations[0]!, b=locations[1]!;
-        g.uniform1i(a.terminal_scene!,0); g.uniform2f(a.grid!,columns,rows); g.uniform1i(a.ascii!,Number(options.mode===1));g.uniform1i(a.depth!,Number(Boolean(options.depth))); g.drawArrays(g.TRIANGLES,0,3);
+        g.uniform1i(a.dotRows!,4);g.uniform1i(a.terminal_scene!,0); g.uniform2f(a.grid!,columns,rows); g.uniform1i(a.ascii!,Number(options.mode===1));g.uniform1i(a.depth!,Number(Boolean(options.depth))); g.drawArrays(g.TRIANGLES,0,3);
         g.bindFramebuffer(g.FRAMEBUFFER,target); g.viewport(0,0,w,h); g.useProgram(programs[1]!);
         // GLSL samplers need a complete texture even on unexecuted branches.
         g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, textures[options.mode === 1 ? 2 : 0]!);
@@ -201,9 +216,7 @@ export function terminalGraphics(map: LibreMap, config: () => { columns: number;
         g.drawArrays(g.TRIANGLES,0,3);
         if (metrics.terminalRenderer !== 'webgl2') {
           metrics.terminalRenderer = 'webgl2';
-          // A single follow-up frame also covers tiles which completed while
-          // the first conversion shader was linking on a stationary map.
-          map.triggerRepaint();
+          map.once('idle', recapture);
         }
         metrics.terminalGridCells=String(columns*rows);
         metrics.terminalDrawing=String(options.mode);metrics.terminalBrightness=String(options.brightness);

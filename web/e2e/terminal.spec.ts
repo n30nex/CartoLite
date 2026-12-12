@@ -105,7 +105,26 @@ test('Terminal keeps geographic controls, live packets and device display choice
   page.on('response', response => { if (response.url().includes('/fixture/') && response.ok()) pbf++; });
   await page.addInitScript(() => window.addEventListener('cartolite-map-ready', event => {
     const map = (event as CustomEvent).detail.view.map;
-    Object.assign(window, { terminalEvidence: () => ({
+    const diagnostic = async () => {
+      const gl = map.getCanvas().getContext('webgl2') as WebGL2RenderingContext;
+      const samples: number[][] = [];
+      const capture = () => {
+        const sample = new Uint8Array(4);
+        const colors = new Set<number>();
+        for (let i = 1; i < 48; i++) {
+          gl.readPixels(Math.floor(i * gl.drawingBufferWidth / 48), Math.floor(gl.drawingBufferHeight / 3), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample);
+          colors.add((sample[0]! << 16) | (sample[1]! << 8) | sample[2]!);
+        }
+        samples.push([...colors].slice(0, 8));
+      };
+      const copy = gl.copyTexSubImage2D;
+      gl.copyTexSubImage2D = function(...args) { capture(); copy.apply(this, args); };
+      try {
+        await new Promise<void>(resolve => { map.once('render', () => { capture(); resolve(); }); map.triggerRepaint(); });
+      } finally { gl.copyTexSubImage2D = copy; }
+      return samples;
+    };
+    Object.assign(window, { terminalProbe: diagnostic, terminalEvidence: () => ({
       loaded: map.isSourceLoaded('carto'), visibleWater: map.queryRenderedFeatures({ layers: ['basemap-water'] }).length,
       sourceWater: map.querySourceFeatures('carto', { sourceLayer: 'water' }).length,
       background: map.getPaintProperty('basemap-water','fill-color'),
@@ -127,6 +146,7 @@ test('Terminal keeps geographic controls, live packets and device display choice
       geography: performance.getEntriesByType('resource').filter(entry => entry.name.includes('/fixture/')).length,
       elapsed: Math.round(performance.now()),
     })));
+    console.log('Frame samples', await page.evaluate(() => (window as any).terminalProbe()), await blueGlyphPixels(page));
     throw error;
   }
   await expect.poll(async () => Number(await grid.getAttribute('data-labels'))).toBeGreaterThan(0);
