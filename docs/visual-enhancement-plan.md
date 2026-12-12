@@ -2,7 +2,7 @@
 
 ## Aim and audit
 
-Make terrain readable and make the traffic belong to the scene, while preserving CartoLite's compact map and stable Netgraph. The baseline is v0.10.7. This patch uses the existing public feed and existing Mapterhorn elevation tiles; it adds no backend fields or dependencies.
+Make terrain readable and make the traffic belong to the scene, while preserving CartoLite's compact map and stable Netgraph. The baseline is v0.10.7. This patch uses the existing public feed and public Mapzen elevation tiles; it adds no backend fields or dependencies.
 
 The map already has strong protocol colours, directional cores, relay handoffs, timed residue, and synchronized sound. Its weak point in 3D is projection: it projects the two endpoints and interpolates between those screen positions. That misses intervening terrain and perspective. Its circular screen-space arrival effects also remain upright as the ground tilts. Topo is currently faint, and 3D and Topo can start independently. Netgraph already has stable geographic groupings and regional OUT/IN cues; inspected-node traffic can stand out more clearly without moving the layout.
 
@@ -10,7 +10,7 @@ The map already has strong protocol colours, directional cores, relay handoffs, 
 
 - MapLibre 5.19.0's `Map.project()` already incorporates terrain elevation and the camera. Sample the confirmed geographic segment before projection instead of interpolating only its screen endpoints. Cache these paths and invalidate them on camera or terrain-data changes. [Versioned Map implementation](https://github.com/maplibre/maplibre-gl-js/blob/v5.19.0/src/ui/map.ts), [Mercator projection](https://github.com/maplibre/maplibre-gl-js/blob/v5.19.0/src/geo/projection/mercator_transform.ts).
 - Multidirectional hillshade is supported in the installed version. Use stronger, restrained highlight/shadow contrast and map-anchored illumination so rotating the camera does not rotate the sun. Separate hillshade and terrain DEM sources follow MapLibre's quality recommendation. [Multidirectional example](https://github.com/maplibre/maplibre-gl-js/blob/v5.19.0/test/examples/add-a-multidirectional-hillshade-layer.html), [terrain example](https://github.com/maplibre/maplibre-gl-js/blob/v5.19.0/test/examples/3d-terrain.html).
-- Elevation comes from the existing DEM surface, not antenna metadata. The renderer remains an illustration of confirmed hops, not a radio coverage, line-of-sight, or propagation model. [Mapterhorn data](https://mapterhorn.com/).
+- Elevation comes from the existing DEM surface, not antenna metadata. The renderer remains an illustration of confirmed hops, not a radio coverage, line-of-sight, or propagation model. [Mapzen data](https://registry.opendata.aws/terrain-tiles/).
 - MapLibre drapes native line layers over terrain; the existing custom 2D historical layer is excluded from that path. Use a native line layer for history only while 3D is active and retain the compact custom renderer for flat views. Remove four retired trunk layers that always had an empty source. [Versioned terrain draping implementation](https://github.com/maplibre/maplibre-gl-js/blob/v5.19.0/src/render/render_to_texture.ts).
 - Keep reduced motion meaningful: static, terrain-aligned cues replace travel rather than making the feature disappear. Avoid automatic orbiting and full-screen flashes. [W3C animation guidance](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html).
 

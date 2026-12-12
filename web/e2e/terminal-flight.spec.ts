@@ -88,7 +88,7 @@ test('@terminal-flight Terminal looks above the horizon without mirrored packet 
 test('@terminal-flight Terminal has an explicit flat fallback and keeps the existing display presets',async({page},info)=>{
   test.skip(info.project.name!=='desktop');
   await fixture(page);
-  await page.route('https://tiles.mapterhorn.com/fixture/**',route=>route.abort());
+  await page.route('https://elevation-tiles-prod.s3.amazonaws.com/terrarium/**',route=>route.abort());
   await enter(page);await expect(page.locator('#map')).toHaveAttribute('data-terminal-flight','flat');
   await expect(page.locator('.flight-state')).toContainText('terrain unavailable');
   await openMapOptions(page);await page.getByLabel('Terminal palette',{exact:true}).selectOption('ega');await page.keyboard.press('Escape');
