@@ -85,7 +85,7 @@ In addition to the standard identity, hardening, health, readiness, MQTT, checkp
 - Live Follow holds its camera for five seconds and then chooses the newest queued eligible activity. Manual movement and Home still cancel it.
 - Route colours remain distinct, the live comet stays on exact route geometry, and recent live residue remains colored and sparkling for 45 seconds whether Routes is shown or hidden.
 - Heat is visibly stronger and its six layers use the dominant Advert, Trace, Text, ACK, Control, or Other colour at each hotspot.
-- Topography and 3D remain off by default, load attributed Mapterhorn Terrarium DEM data only after selection, retain the CARTO vector basemap, and return cleanly to zero pitch.
+- New Map views show Topo over CARTO vector geography. Check that Mapzen elevation tiles load, that the Topo switch works, and that leaving 3D restores zero pitch.
 - Desktop, phone portrait, phone landscape, and reduced-motion browser checks complete without overflow, style errors, failed resources, or console errors.
 
 After cutover, observe production for five minutes. Require zero restarts, drops, queue growth, console errors, or sustained CPU or memory regression. If any gate fails, restore the recorded v0.7.1 image and configuration, restore the checkpoint only if needed, recreate only CartoLite, and repeat health, readiness, privacy, SSE, vector map, and browser checks.

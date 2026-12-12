@@ -23,7 +23,7 @@ export default defineConfig({
   projects: [
     {
       name: 'mobile-webkit',
-      testMatch: /(?:(?:labs-)?(?:mobile-ux|ui-audit)|terminal(?:-flight)?|fly3d|chronoscope|firehose|pachinko|navigation|visual-polish|theme-cohesion|scopes|animation-performance)\.spec\.ts/,
+      testMatch: /(?:(?:labs-)?(?:mobile-ux|ui-audit)|terminal(?:-flight)?|fly3d|chronoscope|firehose|pachinko|navigation|first-paint|visual-polish|theme-cohesion|scopes|animation-performance)\.spec\.ts/,
       use: { ...devices['iPhone 13'], launchOptions: { args: [] } }
     },
     {

@@ -12,7 +12,9 @@ After correcting coverage, nodes appear as their adverts are received. CartoLite
 
 ## Optional terrain elevation
 
-Topography and 3D use the public Mapterhorn TileJSON endpoint at `https://tiles.mapterhorn.com/tilejson.json`. MapLibre reads its 512-pixel Terrarium-encoded elevation tiles as a `raster-dem` source for hillshade and terrain geometry only; the CARTO vector style remains the sole basemap and there is no raster basemap fallback. The source is created lazily after a visitor enables Topography or 3D, keeps Mapterhorn attribution visible, and receives no CartoLite state or visitor identifier.
+Map uses [Mapzen Terrain Tiles on AWS Open Data](https://registry.opendata.aws/terrain-tiles/) for hillshade and optional 3D. Separate Terrarium sources use 256-pixel PNGs at `https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png`. Neither a CARTO key nor mesh data is sent to that host. New map views request shaded relief after starting the network layers. Switch off Topo and 3D to avoid elevation requests. Terminal retains its separate flat default.
+
+Canada terrain contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). Terrain credits include USGS, NOAA, ArcticDEM and regional data providers. See the [full source credits and terms](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
 ## MeshCore Canada regions
 

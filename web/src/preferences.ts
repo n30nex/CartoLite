@@ -39,7 +39,7 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   heatmap: true,
   regions: false,
   clusters: true,
-  hillshade: false,
+  hillshade: true,
   terrain3D: false,
   buildings: false,
   terrainExaggeration: 1,
@@ -54,7 +54,7 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   roads: true,
   livePackets: true,
   routeOpacity: 0.8,
-  relief: 0.75,
+  relief: 0.55,
   ...(TERMINAL_PAGE ? { routes:true,heatmap:true,clusters:false,regions:false,hillshade:false,terrain3D:false,buildings:true,routeWindow:'15m' as const,mapLabels:true,nodeLabels:true,roads:true,livePackets:true,relief:.15,routeOpacity:.9 } : {}),
 };
 

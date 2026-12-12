@@ -1,5 +1,9 @@
 # CartoLite delivery roadmap
 
+## 0.25.1 · First mesh paint
+
+Start one fresh network request alongside the renderer, draw the mesh independently of provider tiles, and schedule large route sets by work time. Check real rendered nodes, GPU draw calls, search and stream ownership with synthetic browser fixtures. [Release notes](releases/0.25.1.md)
+
 ## Performance and interface refresh (0.25.0)
 
 [Release scope and changes](releases/0.25.0.md). Check snapshot recovery, keyboard and mobile navigation, 7,000-route rendering, scene suspension and reconnect ordering during qualification. Compare retained data and interaction latency separately from frame rate.

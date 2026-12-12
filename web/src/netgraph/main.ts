@@ -14,7 +14,8 @@ import { populateSoundScenes, syncSoundScene } from '../soundScenes';
 import { initializeDisplay } from '../displayPreferences';
 import { mountNetgraphDisplay } from '../displayControls';
 import './styles.css';
-import { fetchState, LiveFeed } from '../api';
+import { cancelInitialState } from '../initialState';
+import { fetchState, LiveFeed, takeInitialState } from '../api';
 import { RouteSonifier, type SoundScene } from '../audio';
 import { buildNodeInspectorModel, createNodeInspectorContent, relativeTime, roleLabel, searchNodes } from '../nodeInspector';
 import { activityLabel, LiveStore } from '../state';
@@ -145,7 +146,7 @@ async function start(): Promise<void> {
     configureSound(routeSonifier);
     graph.setRouteWindow(settings.routeWindow);
 
-    const initial = await fetchState();
+    const initial = await takeInitialState();
     if (disposed) return;
     const liveStore = new LiveStore(initial);
     store = liveStore;
@@ -230,7 +231,8 @@ async function start(): Promise<void> {
       const display = activityLabel(liveStore.snapshot, streamConnected);
       if (statusElement.dataset.state !== display.state) statusElement.dataset.state = display.state;
       if (statusText.textContent !== display.text) statusText.textContent = display.text;
-      const title = `${liveStore.snapshot.nodes.length.toLocaleString()} nodes · ${liveStore.snapshot.routes.length.toLocaleString()} routes`;
+      const { nodes, routes } = liveStore.snapshot;
+      const title = `${nodes.length.toLocaleString()} ${nodes.length === 1 ? 'node' : 'nodes'} · ${routes.length.toLocaleString()} ${routes.length === 1 ? 'route' : 'routes'}`;
       if (statusElement.title !== title) statusElement.title = title;
     };
 
@@ -455,6 +457,7 @@ async function start(): Promise<void> {
     }, 60_000);
   } catch (error) {
     dispose();
+    cancelInitialState();
     statusElement.dataset.state = 'offline';
     statusText.textContent = 'Unavailable';
     console.warn('Netgraph could not start:', error);
