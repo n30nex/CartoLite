@@ -42,7 +42,7 @@ test.describe('@first-paint', () => {
     });
     try {
       await page.goto('/', { waitUntil: 'commit' });
-      await expect.poll(() => scriptWaiting && snapshots === 1).toBe(true);
+      await expect.poll(() => ({ scriptWaiting, snapshots })).toEqual({ scriptWaiting: true, snapshots: 1 });
       scripts.release();
       await expect.poll(() => providerWaiting).toBe(true);
       if (info.project.name === 'mobile') await expect(page.locator('html')).toHaveAttribute('data-native-app', 'true');
