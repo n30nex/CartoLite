@@ -409,7 +409,6 @@ async function start(): Promise<void> {
     const initial = await fetchState(startup.signal);
     if (startup.signal.aborted) return;
     const requestedSelection = requestedNode();
-    if (requestedSelection) liveMap.map.once('idle', () => liveMap.selectNodeByID(requestedSelection, false));
     const liveStore = new LiveStore(initial);
     store = liveStore;
     let streamConnected = false;
@@ -550,6 +549,15 @@ async function start(): Promise<void> {
       if (changes?.reset || changes?.nodes?.length) refreshSearch();
       updateStatus();
     });
+    // The initial store render and layer installation can finish in either
+    // order. Select once they meet, before free flight chooses its anchor.
+    // Waiting for idle races the flight camera and continuous tile loading.
+    if (requestedSelection && initial.nodes.some(node => node.id === requestedSelection)
+      && !liveMap.selectNodeByID(requestedSelection, false)) {
+      liveMap.map.once('load', () => {
+        if (!startup.signal.aborted && !liveMap.getSelectedNodeID()) liveMap.selectNodeByID(requestedSelection, false);
+      });
+    }
     const savedView = loadSavedView(browserStorage(), activeViewClass);
     if (savedView) {
       mapElement.dataset.viewSource = liveMap.restore(savedView.center, savedView.zoom, initial.nodes)
