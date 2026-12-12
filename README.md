@@ -1,6 +1,6 @@
 # CartoLite Canada
 
-[What changed in 0.25.0](docs/releases/0.25.0.md) · Press **/** to find a node. Use the view menu to explore the other live scenes.
+[What changed in 0.25.1](docs/releases/0.25.1.md) · Press **/** to find a node. Use the view menu to explore the other live scenes.
 
 **See and hear the Canadian MeshCore network in motion.**
 
