@@ -275,6 +275,7 @@ export class LiveMap {
     this.#appearance = { ...DEFAULT_UI_PREFERENCES, ...options.appearance };
     const lowPower = window.matchMedia('(max-width: 620px), (pointer: coarse)').matches;
     this.container.dataset.renderState = 'loading';
+    this.container.dataset.snapshot = 'pending';
     this.container.dataset.routesVisible = 'true';
     this.container.dataset.heatmapVisible = 'true';
     this.container.dataset.regionsVisible = 'false';
@@ -431,6 +432,7 @@ export class LiveMap {
   }
 
   #resetSources(state: Readonly<StateV2>): void {
+    this.container.dataset.snapshot = 'ready';
     this.#terminalNodeRevision++;
     const now = trafficNow();
     this.#nodesByID = new Map(state.nodes.map((node) => [node.id, node]));
@@ -1880,7 +1882,8 @@ export class LiveMap {
     for (const sourceID of sourceIDs ?? []) this.renderingSources.add(sourceID);
     // One readiness loop survives new packets; a busy feed must not keep
     // cancelling the two-frame settle check or queue duplicate frame callbacks.
-    if (this.renderingScheduled) return;
+    // The first reset schedules the check. No idle RAF loop while offline.
+    if (this.renderingScheduled || this.container.dataset.snapshot === 'pending') return;
     this.renderingScheduled = true;
     const epoch = ++this.renderEpoch;
     let settledFrames = 0;
@@ -1891,8 +1894,7 @@ export class LiveMap {
       const sourcesSettled = [...this.renderingSources].every((sourceID) => (
         Boolean(this.map.getSource(sourceID)) && this.map.isSourceLoaded(sourceID)
       ));
-      const awaitingVisibleRoutes = !this.#lastState ||
-        (this.routesVisible && this.container.dataset.exactRoutesReady !== 'true');
+      const awaitingVisibleRoutes = this.routesVisible && this.container.dataset.exactRoutesReady !== 'true';
       if (awaitingVisibleRoutes || (this.routesVisible && this.#routeHydrating) || !sourcesSettled) {
         settledFrames = 0;
         window.requestAnimationFrame(settle);
