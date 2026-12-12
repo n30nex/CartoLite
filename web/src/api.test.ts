@@ -15,6 +15,7 @@ const initial: StateV2 = {
 
 class MockEventSource extends EventTarget {
   static instances: MockEventSource[] = [];
+  static OPEN = 1;
   static CLOSED = 2;
   readyState = 0;
   readonly url: string;
@@ -113,8 +114,8 @@ describe('LiveFeed recovery', () => {
     const feed = new LiveFeed(initial, handlers({ recover }));
     feed.start();
     const source = MockEventSource.instances[0]!;
-    source.readyState = 1;
-    window.dispatchEvent(new Event('cartolite-resume'));
+    source.readyState = MockEventSource.OPEN;
+    expect(window.dispatchEvent(new Event('cartolite-resume', { cancelable: true }))).toBe(false);
     window.dispatchEvent(new Event('cartolite-resume'));
     await settle();
     expect(source.closed).toBe(false);
@@ -123,7 +124,15 @@ describe('LiveFeed recovery', () => {
     window.dispatchEvent(new Event('cartolite-resume'));
     await settle();
     expect(recover).toHaveBeenCalledOnce();
+    const connecting = MockEventSource.instances[1]!;
+    expect(connecting.readyState).toBe(0);
+    window.dispatchEvent(new Event('cartolite-resume'));
+    window.dispatchEvent(new Event('cartolite-resume'));
+    await settle();
+    expect(recover).toHaveBeenCalledTimes(2);
+    expect(connecting.closed).toBe(true);
     feed.stop();
+    expect(window.dispatchEvent(new Event('cartolite-resume', { cancelable: true }))).toBe(true);
   });
 
   it('cancels in-flight recovery on hide and ignores late failures after a new resume', async () => {

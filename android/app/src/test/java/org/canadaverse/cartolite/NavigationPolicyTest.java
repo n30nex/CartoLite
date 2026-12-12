@@ -16,6 +16,7 @@ public final class NavigationPolicyTest {
         }
         assertEquals("fly-3d/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "fly-3d"));
         assertEquals("", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "fly-3d%2F"));
+        assertEquals("netgraph/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "%6Eetgraph/?node=synthetic"));
         assertEquals("", NavigationPolicy.viewPath("https://other.example/fly-3d/"));
     }
 

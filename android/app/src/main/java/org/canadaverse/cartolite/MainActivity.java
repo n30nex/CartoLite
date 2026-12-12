@@ -57,7 +57,9 @@ public class MainActivity extends Activity {
     private static final long RESUME_SIGNAL_DELAY_MS = 180L;
     private static final long LOAD_TIMEOUT_MS = 30000L;
     private static final String RESUME_SCRIPT =
-            "if(!document.hidden)window.dispatchEvent(new Event('cartolite-resume'));";
+            "if(!document.hidden&&navigator.onLine&&"
+            + "window.dispatchEvent(new Event('cartolite-resume',{cancelable:true})))"
+            + "window.dispatchEvent(new Event('online'));";
     private SettingsSheet settingsSheet;
 
     private WebView webView;

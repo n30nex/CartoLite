@@ -37,6 +37,22 @@ public class ShellTest {
         FixtureActivity.pendingResponse = null;
     }
 
+    @Test public void launcherLinksBelongToTheInstalledVariant() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        try (android.content.res.XmlResourceParser parser = context.getResources().getXml(R.xml.shortcuts)) {
+            int intents = 0;
+            while (parser.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                if (parser.getEventType() != org.xmlpull.v1.XmlPullParser.START_TAG || !"intent".equals(parser.getName())) continue;
+                String ns = "http://schemas.android.com/apk/res/android";
+                assertEquals(context.getPackageName(), parser.getAttributeValue(ns, "targetPackage"));
+                assertEquals(MainActivity.class.getName(), parser.getAttributeValue(ns, "targetClass"));
+                assertFalse(NavigationPolicy.viewPath(parser.getAttributeValue(ns, "data")).isEmpty());
+                intents++;
+            }
+            assertEquals(3, intents);
+        }
+    }
+
     @Test public void flightSurvivesNativeSettingsAndRecreation() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         context.getSharedPreferences("android", Context.MODE_PRIVATE).edit()

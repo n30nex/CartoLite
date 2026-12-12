@@ -87,8 +87,11 @@ export class LiveFeed {
 
   // Android may have already recovered through a real visibilitychange. A
   // native wake signal should only replace a missing or interrupted stream.
-  #nativeResume = (): void => {
-    if (!this.#source || this.#source.readyState === EventSource.CLOSED) void this.#requestRecovery();
+  #nativeResume = (event: Event): void => {
+    // Acknowledge support so the app only sends its legacy online fallback
+    // to older hosted pages. Reconnect immediately on a network handoff.
+    event.preventDefault();
+    if (this.#source?.readyState !== EventSource.OPEN) void this.#requestRecovery();
   };
 
   #visibilityChanged = (): void => {

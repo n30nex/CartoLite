@@ -214,7 +214,12 @@ async function start() {
       onError(){connected=false;updateStatus();},
     });feed=liveFeed;liveFeed.start();
     if(requestedNode())selectNode(requestedNode());
-    minuteTimer=window.setInterval(()=>{if(!document.hidden){if(selected)renderNodeDetails(selected);void refreshAreas();}},60_000);
+    minuteTimer = window.setInterval(() => {
+      if (document.hidden || disposed) return;
+      if (!required('find-panel').hidden) refreshSearch();
+      if (selected) renderNodeDetails(selected);
+      void refreshAreas();
+    }, 60_000);
     window.dispatchEvent(new CustomEvent('cartolite-chronoscope-ready',{detail:{scene}}));
     void refreshAreas();
   } catch {dispose();required('fatal').hidden=false;required('status').dataset.state='offline';required('status-text').textContent='Unavailable';}

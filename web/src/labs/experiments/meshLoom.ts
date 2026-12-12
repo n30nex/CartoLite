@@ -53,15 +53,19 @@ class MeshLoom implements LabExperiment {
     const nodes = new Map(snapshot.nodes.map((node) => [node.id, node]));
     // LiveStore appends routes in place by ID. Reuse the stable sample on
     // count-only updates, but reselect after snapshot replacement or growth.
-    if (this.#routeCount !== snapshot.routes.length || this.#threadIndices.some((index, i) =>
-      this.#sampleIDs[i] !== snapshot.routes[index]?.id)) {
-      this.#routeCount = snapshot.routes.length;
-      this.#threadIndices = snapshot.routes.map((route, index) => ({ index, hash: stableHash(route.id) }))
+    if (this.#routeCount !== snapshot.routes.length || this.#threadIndices.some((index, i) => {
+      const route = snapshot.routes[index];
+      return !route || this.#sampleIDs[i] !== route.id || !nodes.has(route.fromId) || !nodes.has(route.toId);
+    })) {
+      const eligible = snapshot.routes.map((route, index) => ({ route, index }))
+        .filter(({ route }) => nodes.has(route.fromId) && nodes.has(route.toId));
+      // Reconsider excluded links if a missing endpoint becomes available.
+      this.#routeCount = eligible.length;
+      this.#threadIndices = eligible.map(({ route, index }) => ({ index, hash: stableHash(route.id) }))
         .sort((a, b) => a.hash - b.hash).slice(0, 96).map(item => item.index);
       this.#sampleIDs = this.#threadIndices.map(index => snapshot.routes[index]!.id);
     }
     this.#topologyThreads = this.#threadIndices.map(index => snapshot.routes[index]!)
-      .filter(route => nodes.has(route.fromId) && nodes.has(route.toId))
       .map((route) => {
         const from = nodes.get(route.fromId)!;
         const to = nodes.get(route.toId)!;

@@ -1,0 +1,17 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="graph" android:icon="@drawable/ic_graph"
+        android:shortcutShortLabel="@string/shortcut_graph">
+        <intent android:action="android.intent.action.VIEW" android:data="https://carto.canadaverse.org/netgraph/"
+            android:targetPackage="org.canadaverse.cartolite.debug" android:targetClass="org.canadaverse.cartolite.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="flight" android:icon="@drawable/ic_flight"
+        android:shortcutShortLabel="@string/shortcut_flight">
+        <intent android:action="android.intent.action.VIEW" android:data="https://carto.canadaverse.org/fly-3d/"
+            android:targetPackage="org.canadaverse.cartolite.debug" android:targetClass="org.canadaverse.cartolite.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="terminal" android:icon="@drawable/ic_terminal"
+        android:shortcutShortLabel="@string/shortcut_terminal">
+        <intent android:action="android.intent.action.VIEW" android:data="https://carto.canadaverse.org/terminal/"
+            android:targetPackage="org.canadaverse.cartolite.debug" android:targetClass="org.canadaverse.cartolite.MainActivity" />
+    </shortcut>
+</shortcuts>

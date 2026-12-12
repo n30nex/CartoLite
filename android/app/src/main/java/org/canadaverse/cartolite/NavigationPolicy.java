@@ -42,8 +42,12 @@ final class NavigationPolicy {
         static Destination fromUrl(String rawUrl) {
             URI uri = isTrusted(rawUrl) ? secureUri(rawUrl) : null;
             if (uri == null) return MAP;
-            String path = uri.getRawPath();
-            if (path == null || path.length() <= 1) return MAP;
+            // Recognize escaped letters, but never treat escaped separators as
+            // part of a valid scene path.
+            String raw = uri.getRawPath();
+            if (raw == null || raw.contains("%2F") || raw.contains("%2f")) return MAP;
+            String path = uri.getPath();
+            if (path.length() <= 1) return MAP;
             Destination view = saved(path.substring(1) + (path.endsWith("/") ? "" : "/"));
             return view == null ? MAP : view;
         }
