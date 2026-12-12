@@ -360,7 +360,7 @@ async function start(): Promise<void> {
       },
     });
     const refreshSearch = () => { if (!findPanel.hidden) renderNodeSearch(); };
-    liveMap.map.once('style.load', refreshSearch);
+    mapElement.addEventListener('cartolite-layers-ready', refreshSearch, { once: true });
     findButton.addEventListener('click', () => {
       const opening = findPanel.hidden;
       findPanel.hidden = !opening;
@@ -562,9 +562,9 @@ async function start(): Promise<void> {
     // Waiting for idle races the flight camera and continuous tile loading.
     if (requestedSelection && initial.nodes.some(node => node.id === requestedSelection)
       && !liveMap.selectNodeByID(requestedSelection, false)) {
-      liveMap.map.once('style.load', () => {
+      mapElement.addEventListener('cartolite-layers-ready', () => {
         if (!startup.signal.aborted && !liveMap.getSelectedNodeID()) liveMap.selectNodeByID(requestedSelection, false);
-      });
+      }, { once: true });
     }
     if (initialView) {
       mapElement.dataset.viewSource = liveMap.restore(initialView.center, initialView.zoom, initial.nodes)
