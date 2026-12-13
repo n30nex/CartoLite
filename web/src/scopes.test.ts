@@ -59,3 +59,26 @@ describe('scope evidence, focus and worker transfer inputs',()=>{
     expect(()=>parseScopeSnapshot({...snapshot,nodes:[node,node]})).toThrow();
   });
 });
+
+describe('scope area evidence',()=>{
+  it('keeps a secondary or reported member in focus without inventing repeat reports',()=>{
+    const settings={...DEFAULT_SCOPES,enabled:true,focus:'#ykf'};
+    const props=scopeProperties(node,settings,['#YKF','#ykf'],false);
+    expect(props.scopeRing).toBe(1);
+    expect(props.scopeColor).toBe(scopeColor('#YKF'));
+    expect(props.scopeTint).toBe(scopeColor('#ykf'));
+    expect(props.scopeArea).toBeGreaterThan(0);
+    expect(scopeProperties(node,{...settings,hours:1},['#ykf'],false)).toMatchObject({scopeRing:1,scopeArea:0});
+    expect(scopeProperties(node,{...settings,focus:'$constructor'},[],true)).toMatchObject({scopeRing:1,scopeArea:0});
+    expect(scopeProperties(node,{...settings,focus:'#absent'},[],true)).toMatchObject({scopeRing:0,scopeArea:0});
+  });
+  it('keeps links shareable and handles area options independently',()=>{
+    const settings={...DEFAULT_SCOPES,enabled:true,regions:true as const,density:false as const};
+    const url=scopesToURL(new URL('https://example.test/?node=n_test'),settings);
+    expect(scopesFromURL(url)).toEqual(settings);
+    const off=scopesToURL(url,DEFAULT_SCOPES);
+    expect(off.searchParams.has('scope_density')).toBe(false);
+    expect(off.searchParams.has('scope_regions')).toBe(false);
+    expect(off.searchParams.get('node')).toBe('n_test');
+  });
+});
