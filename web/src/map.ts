@@ -491,6 +491,9 @@ export class LiveMap {
     this.container.dataset.snapshot = 'ready';
     this.#terminalNodeRevision++;
     const now = trafficNow();
+    // Layers can initialize on device time before the HTTP Date arrives.
+    // Count eligibility against the same server clock as this snapshot's geometry.
+    this.#routeClock = now;
     this.#nodesByID = new Map(state.nodes.map((node) => [node.id, node]));
     this.#routesByID = new Map(state.routes.map((route) => [route.id, route]));
     this.#rebuildRouteIndex();
