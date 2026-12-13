@@ -2,9 +2,11 @@ package org.canadaverse.cartolite;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.regex.Pattern;
 
 final class NavigationPolicy {
     static final String CANADA_URL = "https://carto.canadaverse.org/";
+    private static final Pattern RETIRED = Pattern.compile("/(labs|fly-3d|chronoscope|firehose|pachinko)(/|/index\\.html)?");
 
     private NavigationPolicy() {
     }
@@ -19,12 +21,15 @@ final class NavigationPolicy {
         return secureUri(rawUrl) != null;
     }
 
+    static boolean isRetiredView(String rawUrl) {
+        URI uri = isTrusted(rawUrl) ? secureUri(rawUrl) : null;
+        return uri != null && RETIRED.matcher(uri.getPath()).matches();
+    }
+
     // Only canonical paths may become persisted or shared view links.
     enum Destination {
         MAP("", R.string.start_map), NETGRAPH("netgraph/", R.string.start_netgraph),
-        TERMINAL("terminal/", R.string.start_terminal), FLIGHT("fly-3d/", R.string.start_flight),
-        CHRONOSCOPE("chronoscope/", R.string.start_chronoscope), FIREHOSE("firehose/", R.string.start_firehose),
-        PACHINKO("pachinko/", R.string.start_pachinko), LABS("labs/", R.string.start_labs);
+        TERMINAL("terminal/", R.string.start_terminal);
 
         final String path;
         final int title;
@@ -62,7 +67,7 @@ final class NavigationPolicy {
     }
 
     static String startViewUrl(String preferredView, String lastView) {
-        return lastViewUrl(Destination.saved(preferredView) != null ? preferredView : lastView);
+        return lastViewUrl(preferredView == null || "last".equals(preferredView) ? lastView : preferredView);
     }
 
     private static int effectivePort(URI uri) {

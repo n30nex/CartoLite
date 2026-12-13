@@ -29,10 +29,10 @@ func testHandler(t *testing.T, ready bool) http.Handler {
 
 func TestWorkspaceDeepLinksAndStaticCachePolicy(t *testing.T) {
 	server := &Server{static: fstest.MapFS{
-		"index.html":          {Data: []byte("<a href=\"/labs/\">Labs</a><a href=\"/netgraph/\">Netgraph</a>")},
-		"labs/index.html":     {Data: []byte("<title>CartoLite Labs</title>")},
-		"netgraph/index.html": {Data: []byte("<title>CartoLite Netgraph</title>")},
-		"assets/labs-abc.js":  {Data: []byte("export {}")},
+		"index.html":             {Data: []byte("<title>CartoLite Map</title>")},
+		"terminal/index.html":    {Data: []byte("<title>CartoLite Terminal</title>")},
+		"netgraph/index.html":    {Data: []byte("<title>CartoLite Netgraph</title>")},
+		"assets/terminal-abc.js": {Data: []byte("export {}")},
 	}}
 	handler := server.Handler()
 
@@ -40,8 +40,9 @@ func TestWorkspaceDeepLinksAndStaticCachePolicy(t *testing.T) {
 		requestPath string
 		title       string
 	}{
-		{requestPath: "/labs/", title: "CartoLite Labs"},
-		{requestPath: "/labs/index.html", title: "CartoLite Labs"},
+		{requestPath: "/", title: "CartoLite Map"},
+		{requestPath: "/terminal/", title: "CartoLite Terminal"},
+		{requestPath: "/terminal/index.html", title: "CartoLite Terminal"},
 		{requestPath: "/netgraph/", title: "CartoLite Netgraph"},
 		{requestPath: "/netgraph/index.html", title: "CartoLite Netgraph"},
 	} {
@@ -56,15 +57,15 @@ func TestWorkspaceDeepLinksAndStaticCachePolicy(t *testing.T) {
 	}
 
 	asset := httptest.NewRecorder()
-	handler.ServeHTTP(asset, httptest.NewRequest(http.MethodGet, "/assets/labs-abc.js", nil))
+	handler.ServeHTTP(asset, httptest.NewRequest(http.MethodGet, "/assets/terminal-abc.js", nil))
 	if asset.Code != http.StatusOK || asset.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" {
 		t.Fatalf("workspace asset cache response = status %d, cache %q", asset.Code, asset.Header().Get("Cache-Control"))
 	}
 
 	missing := httptest.NewRecorder()
-	handler.ServeHTTP(missing, httptest.NewRequest(http.MethodGet, "/labs/unknown", nil))
+	handler.ServeHTTP(missing, httptest.NewRequest(http.MethodGet, "/terminal/unknown", nil))
 	if missing.Code != http.StatusNotFound {
-		t.Fatalf("unknown Labs path returned %d", missing.Code)
+		t.Fatalf("unknown Terminal path returned %d", missing.Code)
 	}
 	missing = httptest.NewRecorder()
 	handler.ServeHTTP(missing, httptest.NewRequest(http.MethodGet, "/netgraph/unknown", nil))

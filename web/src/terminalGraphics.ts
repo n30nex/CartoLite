@@ -23,7 +23,7 @@ const INK = `int ink(vec3 c){
 }`;
 const CELLS = `#version 300 es
 precision highp float;precision highp int;
-uniform sampler2D terminal_scene;uniform vec2 grid;uniform int ascii;uniform int dotRows;uniform bool depth;
+uniform sampler2D terminal_scene;uniform vec2 grid;uniform int ascii;uniform int dotRows;
 out vec4 result;
 ${INK}
 int at(vec2 p){return ink(texture(terminal_scene,clamp(p,vec2(0),vec2(1))).rgb);}
@@ -31,7 +31,6 @@ int rank(int k){return k==0?-1:k==1||k==9||k==10?0:k==3?1:k==11?2:k>=12?4:3;}
 void main(){
  vec2 cell=floor(gl_FragCoord.xy),stepSize=1./(grid*vec2(2,4));
  int mask=0,color=0,priority=-1,count=0;
- float lighting=0.;
  int bits[8]=int[8](1,8,2,16,4,32,64,128);
  // Supply the row count at draw time so software drivers do not expand
  // the entire neighbourhood classifier eight times on a cold shader link.
@@ -39,35 +38,34 @@ void main(){
   vec2 p=(cell+vec2((float(x)+.5)/2.,(3.5-float(y))/4.))/grid;
   // Conservative coverage: thin roads/routes must not fall between dot centres.
   vec3 c=texture(terminal_scene,clamp(p,vec2(0),vec2(1))).rgb;
-  int k=ink(c);float light=max(c.r,max(c.g,c.b));
+  int k=ink(c);
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
    vec3 sampled=texture(terminal_scene,clamp(p+vec2(i,j)*stepSize/3.,vec2(0),vec2(1))).rgb;
    int sampleInk=ink(sampled);
-   if(rank(sampleInk)>rank(k)){k=sampleInk;light=max(sampled.r,max(sampled.g,sampled.b));}
+   if(rank(sampleInk)>rank(k)){k=sampleInk;}
   }
   if((k==0||k==9||k==10)&&(at(p+vec2(stepSize.x,0))==1||at(p-vec2(stepSize.x,0))==1||at(p+vec2(0,stepSize.y))==1||at(p-vec2(0,stepSize.y))==1))k=11;
   int priorityNow=rank(k);
   if(k==0||priorityNow<priority)continue;
   // Do not recolour every water/land dot when a bright route crosses one dot.
-  if(priorityNow>priority){mask=0;count=0;lighting=0.;color=k;priority=priorityNow;}
+  if(priorityNow>priority){mask=0;count=0;color=k;priority=priorityNow;}
   if((k==9||k==10)&&(x+y)%2==0)continue;
-  mask|=bits[y*2+x];count++;lighting+=light;
+  mask|=bits[y*2+x];count++;
  }
  int glyph=ascii==1&&mask!=0?(color==1?260:count<3?257:count<6?258:259):mask;
- result=vec4(float(glyph%16)/255.,float(glyph/16)/255.,float(color)/255.,depth?clamp(.35+lighting/max(1.,float(count))*.8,.35,1.):1.);
+ result=vec4(float(glyph%16)/255.,float(glyph/16)/255.,float(color)/255.,1.);
 }`;
 const GLYPHS = `#version 300 es
 precision highp float;precision highp int;
-uniform highp sampler2D cells;uniform sampler2D glyphs;uniform sampler2D terminal_scene;uniform vec2 grid;uniform vec2 viewport;uniform vec3 colors[17];uniform int mode;uniform float brightness;uniform bool depth;
+uniform highp sampler2D cells;uniform sampler2D glyphs;uniform sampler2D terminal_scene;uniform vec2 grid;uniform vec2 viewport;uniform vec3 colors[17];uniform int mode;uniform float brightness;
 out vec4 result;
 ${INK}
 void main(){
  if(mode==3){
   vec2 uv=gl_FragCoord.xy/viewport;vec3 sampleColor=texture(terminal_scene,uv).rgb;int k=ink(sampleColor);
-  float light=depth?clamp(.35+max(sampleColor.r,max(sampleColor.g,sampleColor.b))*.8,.35,1.):1.;
   float edge=0.,shore=0.;vec2 stepSize=vec2(1.5)/viewport;
   for(int i=0;i<4;i++) {vec2 p=uv+vec2(i<2?(i==0?stepSize.x:-stepSize.x):0.,i>1?(i==2?stepSize.y:-stepSize.y):0.);int next=ink(texture(terminal_scene,clamp(p,vec2(0),vec2(1))).rgb);if(next!=k)edge=1.;if(k!=1&&next==1)shore=1.;}
-  result=vec4(mix(mix(colors[0],colors[k]*brightness*light,1.-edge*.4),colors[11]*brightness,shore),1);return;
+  result=vec4(mix(mix(colors[0],colors[k]*brightness,1.-edge*.4),colors[11]*brightness,shore),1);return;
  }
  vec2 p=gl_FragCoord.xy/viewport*grid;
  vec4 encoded=texture(cells,(floor(p)+.5)/grid);vec3 cell=floor(encoded.rgb*255.+.5);
@@ -87,10 +85,10 @@ void main(){
   bool dotInk=pixel.x>=3.&&pixel.x<9.&&pixel.y>=2.&&pixel.y<8.;
   coverage=lit&&(mode==2||dotInk)?1.:0.;
  }
- result=vec4(mix(colors[0],colors[int(cell.z)]*brightness*(depth?encoded.a:1.),coverage),1);
+ result=vec4(mix(colors[0],colors[int(cell.z)]*brightness,coverage),1);
 }`;
 
-export function terminalGraphics(map: LibreMap, config: () => { columns: number; rows: number; mode: number; colors: Float32Array<ArrayBuffer>; brightness: number; font: string; depth?: boolean }, frame: () => void, failure: () => void, enabled: () => boolean) {
+export function terminalGraphics(map: LibreMap, config: () => { columns: number; rows: number; mode: number; colors: Float32Array<ArrayBuffer>; brightness: number; font: string }, frame: () => void, failure: () => void, enabled: () => boolean) {
   let gl: WebGL2RenderingContext | undefined, programs: WebGLProgram[] = [], textures: WebGLTexture[] = [], shaders: WebGLShader[] = [];
   let framebuffer: WebGLFramebuffer | null = null, vao: WebGLVertexArrayObject | null = null;
   let locations: Record<string, WebGLUniformLocation | null>[] = [], width = 0, height = 0, columns = 0, rows = 0, disposed = false, lastLabels = 0;
@@ -147,7 +145,7 @@ export function terminalGraphics(map: LibreMap, config: () => { columns: number;
     for(const s of shaders)if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw new Error('Terminal shader unavailable');
     for(const p of programs){
       if(!g.getProgramParameter(p,g.LINK_STATUS))throw new Error('Terminal program unavailable');
-      locations.push(Object.fromEntries(['terminal_scene','grid','ascii','dotRows','cells','glyphs','viewport','colors[0]','mode','brightness','depth'].map(name => [name,g.getUniformLocation(p,name)])));
+      locations.push(Object.fromEntries(['terminal_scene','grid','ascii','dotRows','cells','glyphs','viewport','colors[0]','mode','brightness'].map(name => [name,g.getUniformLocation(p,name)])));
     }
     for (const s of shaders) g.deleteShader(s); shaders = [];
     framebuffer = g.createFramebuffer(); vao = g.createVertexArray();
@@ -203,12 +201,12 @@ export function terminalGraphics(map: LibreMap, config: () => { columns: number;
         }
         g.viewport(0,0,columns,rows); g.useProgram(programs[0]!);
         const a=locations[0]!, b=locations[1]!;
-        g.uniform1i(a.dotRows!,4);g.uniform1i(a.terminal_scene!,0); g.uniform2f(a.grid!,columns,rows); g.uniform1i(a.ascii!,Number(options.mode===1));g.uniform1i(a.depth!,Number(Boolean(options.depth))); g.drawArrays(g.TRIANGLES,0,3);
+        g.uniform1i(a.dotRows!,4);g.uniform1i(a.terminal_scene!,0); g.uniform2f(a.grid!,columns,rows); g.uniform1i(a.ascii!,Number(options.mode===1)); g.drawArrays(g.TRIANGLES,0,3);
         g.bindFramebuffer(g.FRAMEBUFFER,target); g.viewport(0,0,w,h); g.useProgram(programs[1]!);
         // GLSL samplers need a complete texture even on unexecuted branches.
         g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, textures[options.mode === 1 ? 2 : 0]!);
         g.uniform1i(b.cells!,1); g.uniform1i(b.glyphs!,2); g.uniform2f(b.grid!,columns,rows); g.uniform2f(b.viewport!,w,h);
-        g.uniform1i(b.terminal_scene!,0);g.uniform1i(b.mode!,options.mode);g.uniform1f(b.brightness!,options.brightness);g.uniform1i(b.depth!,Number(Boolean(options.depth)));
+        g.uniform1i(b.terminal_scene!,0);g.uniform1i(b.mode!,options.mode);g.uniform1f(b.brightness!,options.brightness);
         if (uploadedPalette !== options.colors) {
           g.uniform3fv(b['colors[0]']!, options.colors);
           uploadedPalette = options.colors;

@@ -327,14 +327,15 @@ data: ${JSON.stringify(packet)}
   await page.screenshot({ path: testInfo.outputPath('netgraph-paired-region-cues.png') });
 });
 
-test('the map exposes Netgraph beside Labs', async ({ page }) => {
+test('the map exposes Netgraph and Terminal in the view picker', async ({ page }) => {
   await page.route('**/api/state', (route) => route.fulfill({ json: netgraphState(Date.now()) }));
   await page.route('**/api/events**', (route) => route.fulfill({
     contentType: 'text/event-stream',
     body: `event: hello\ndata: ${JSON.stringify({ seq: 0, bootId: 'netgraph-test' })}\n\n`,
   }));
   await page.goto('/');
-  await expect(page.locator('#labs-options a').first()).toHaveAttribute('href', '/labs/?experiment=packet-pond');
+  await page.locator('#view-button').click();
+  await expect(page.getByRole('link', {name:'Open CartoLite Terminal',exact:true})).toHaveAttribute('href', '/terminal/');
   await expect(page.locator('#netgraph-link')).toHaveAttribute('href', '/netgraph/');
 });
 

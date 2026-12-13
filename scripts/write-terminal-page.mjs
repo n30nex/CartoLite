@@ -19,29 +19,27 @@ if (!html.includes(early) || !graph.includes(early)) throw new Error('Missing st
 await writeFile('dist/index.html', html);
 await writeFile('dist/netgraph/index.html', graph);
 
-for (const [entryKey, flag, title, directory] of [['src/terminal.ts','terminal','Terminal','terminal'],['src/fly3d.ts','fly3d','Fly 3D','fly-3d']]) {
-const entry = manifest[entryKey];
-if(!entry?.isEntry || !/^assets\/[\w.-]+\.js$/.test(entry.file))throw new Error(`${title} entry missing from build manifest`);
+const entry = manifest['src/terminal.ts'];
+if(!entry?.isEntry || !/^assets\/[\w.-]+\.js$/.test(entry.file))throw new Error(`Terminal entry missing from build manifest`);
 const visited=new Set(), css=new Set();
 let hasStyle=false;
 function collect(chunk) {
-  for(const id of chunk.imports??[]) { if(visited.has(id))continue;visited.add(id);if(!manifest[id])throw new Error(`Missing ${title} import`);collect(manifest[id]); }
-  for(const path of chunk.css??[]) {if(!/^assets\/[\w.-]+\.css$/.test(path))throw new Error(`Invalid ${title} CSS`);hasStyle=true;if(!html.includes(`href="/${path}"`))css.add(path);}
+  for(const id of chunk.imports??[]) { if(visited.has(id))continue;visited.add(id);if(!manifest[id])throw new Error(`Missing Terminal import`);collect(manifest[id]); }
+  for(const path of chunk.css??[]) {if(!/^assets\/[\w.-]+\.css$/.test(path))throw new Error(`Invalid Terminal CSS`);hasStyle=true;if(!html.includes(`href="/${path}"`))css.add(path);}
 }
 collect(entry);
-if(!hasStyle)throw new Error(`${title} stylesheet missing`);
+if(!hasStyle)throw new Error(`Terminal stylesheet missing`);
 const script = `<script type="module" src="/${entry.file}"></script>`;
 const style = [...css].map(path=>`<link rel="stylesheet" href="/${path}">`).join('\n');
-const terminal = html.replace('<html lang="en">', `<html lang="en" data-${flag}="true">`)
+const terminal = html.replace('<html lang="en">', `<html lang="en" data-terminal="true">`)
   .replace(early, () => early + '\n' + script)
   .replace('</head>', `${style}\n</head>`)
-  .replace(/<title>(.*?)<\/title>/, `<title>${title} · $1</title>`)
-  .replace('aria-label="CartoLite live map"', `aria-label="CartoLite ${title} live map"`)
-  .replace(/(rel="canonical" href="https:\/\/[^"/]+)\//, `$1/${directory}/`)
-  .replace(/(property="og:url" content="https:\/\/[^"/]+)\//, `$1/${directory}/`);
-await mkdir(`dist/${directory}`, { recursive: true });
-await writeFile(`dist/${directory}/index.html`, terminal);
-}
+  .replace(/<title>(.*?)<\/title>/, `<title>Terminal · $1</title>`)
+  .replace('aria-label="CartoLite live map"', `aria-label="CartoLite Terminal live map"`)
+  .replace(/(rel="canonical" href="https:\/\/[^"/]+)\//, `$1/terminal/`)
+  .replace(/(property="og:url" content="https:\/\/[^"/]+)\//, `$1/terminal/`);
+await mkdir(`dist/terminal`, { recursive: true });
+await writeFile(`dist/terminal/index.html`, terminal);
 // This manifest is build input, not a new public endpoint.
 await unlink('dist/.vite/manifest.json');
 await rmdir('dist/.vite');

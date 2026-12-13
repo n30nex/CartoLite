@@ -1,12 +1,14 @@
 # CartoLite for Android
 
-Canada-only Android 1.2.0 (version code 8), package `org.canadaverse.cartolite`.
+Canada-only Android 1.2.1 (version code 9), package `org.canadaverse.cartolite`.
 Android 8/API 26 minimum and API 36 target. The native settings sheet shows the current
 scene and startup preference, screen wake, fullscreen, share, external browser and reload.
-Long-press the launcher icon for direct links to Netgraph, Fly 3D or Terminal.
+Long-press the launcher icon for direct links to Netgraph or Terminal.
 The animated loading and retry screens, settings, shortcuts and lifecycle are native.
 The live web renderer still owns navigation between scenes, map controls and packet graphics.
-A single list of eight Canada destinations controls launch choices and canonical sharing.
+A single list of three Canada destinations controls launch choices and canonical sharing.
+Saved start views, last views and old links for retired pages open Map.
+An incoming link can keep a public node selection during that transition.
 No query or selected node is stored in the last-view preference or shared URL.
 The update keeps the package, existing signing certificate, cookies policy and saved preferences.
 

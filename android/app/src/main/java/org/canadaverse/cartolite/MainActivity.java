@@ -96,6 +96,14 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         preferences = getSharedPreferences("android", MODE_PRIVATE);
+        // Migrate old destinations without clearing other device settings.
+        String start = preferences.getString("start_view", "last");
+        if (!"last".equals(start) && NavigationPolicy.Destination.saved(start) == null) {
+            preferences.edit().putString("start_view", "").apply();
+        }
+        if (NavigationPolicy.Destination.saved(preferences.getString("last_view", "")) == null) {
+            preferences.edit().putString("last_view", "").apply();
+        }
         setContentView(createContentView());
         configureImmersiveWindow();
         configureWebView();
@@ -109,7 +117,7 @@ public class MainActivity extends Activity {
         // Only this app's bounded, trusted history is saved. Restore it before
         // loading a URL, otherwise WebView discards its existing Back entries.
         Bundle history = savedInstanceState == null ? null : savedInstanceState.getBundle("web_history");
-        if (history != null && NavigationPolicy.isTrusted(savedUrl)) {
+        if (history != null && NavigationPolicy.isTrusted(savedUrl) && !NavigationPolicy.isRetiredView(savedUrl)) {
             currentUrl = savedUrl;
             showConnecting();
             if (webView.restoreState(history) != null) {
@@ -300,6 +308,14 @@ public class MainActivity extends Activity {
     private void loadPage(String url) {
         if (!NavigationPolicy.isTrusted(url) || isFinishing() || isDestroyed()) {
             return;
+        }
+        if (NavigationPolicy.isRetiredView(url)) {
+            // Keep one public station selection from an old app link or pinned shortcut.
+            java.util.List<String> nodes = Uri.parse(url).getQueryParameters("node");
+            url = NavigationPolicy.CANADA_URL;
+            if (nodes.size() == 1 && nodes.get(0).matches("[A-Za-z0-9_-]{1,32}")) {
+                url += "?node=" + nodes.get(0);
+            }
         }
         if (settingsSheet != null) settingsSheet.dismiss();
         if (webView == null) {

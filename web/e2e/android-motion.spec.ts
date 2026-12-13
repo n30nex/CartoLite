@@ -5,7 +5,6 @@ import { visualFixture, visualPacket } from './visualFixtures';
 const views = [
   { path: '/', app: '#app', renderer: '#packet-canvas' },
   { path: '/netgraph/', app: '#netgraph-app', renderer: '#netgraph-stage' },
-  { path: '/labs/?experiment=mesh-loom', app: '#labs-app', renderer: null },
 ];
 
 async function androidFixture(page: Page): Promise<void> {
@@ -33,12 +32,11 @@ for (const view of views) {
     else await expect(page.locator(view.app)).toHaveAttribute('data-loading', 'false');
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'full');
     await expect(page.locator('html')).toHaveAttribute('data-effects', 'spectacle');
-    if (view.renderer) await expect(page.locator(view.renderer)).toHaveAttribute('data-motion-mode', 'animated');
+    await expect(page.locator(view.renderer)).toHaveAttribute('data-motion-mode', 'animated');
     expect(await statusAnimation(page)).toBeGreaterThan(0.1);
     await expect(page.locator('html')).toHaveAttribute('data-fixture-stream', 'ready');
     await visualPacket(page, 1, 'Text');
-    if (view.renderer) await expect(page.locator(view.renderer)).toHaveAttribute('data-last-packet-kind', 'Text');
-    else await expect(page.locator('#live-caption')).toContainText('Text');
+    await expect(page.locator(view.renderer)).toHaveAttribute('data-last-packet-kind', 'Text');
     await page.screenshot({ path: info.outputPath('android-full-motion.png') });
   });
 }
@@ -77,7 +75,7 @@ test('Android preserves Reduced and System choices across views and can switch t
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-motion', 'full');
   await expect(page.locator('html')).toHaveAttribute('data-effects', 'calm');
-  await page.goto('/labs/?experiment=mesh-loom');
+  await page.goto('/netgraph/');
   await expect(page.locator('html')).toHaveAttribute('data-motion', 'full');
 });
 

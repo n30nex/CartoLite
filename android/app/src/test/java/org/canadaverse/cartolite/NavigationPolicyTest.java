@@ -8,42 +8,33 @@ import org.junit.Test;
 
 public final class NavigationPolicyTest {
     @Test public void everyViewRoundTripsWithoutSharingSelectionOrQuery() {
+        assertEquals(3, NavigationPolicy.Destination.values().length);
         for (NavigationPolicy.Destination view : NavigationPolicy.Destination.values()) {
             String url = NavigationPolicy.CANADA_URL + view.path;
             assertEquals(view.path, NavigationPolicy.viewPath(url + "?node=synthetic#detail"));
             assertEquals(url, NavigationPolicy.startViewUrl("last", view.path));
             assertEquals(url, NavigationPolicy.startViewUrl(view.path, "pachinko/"));
         }
-        assertEquals("fly-3d/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "fly-3d"));
+        assertEquals("", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "fly-3d"));
         assertEquals("", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "fly-3d%2F"));
         assertEquals("netgraph/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "%6Eetgraph/?node=synthetic"));
         assertEquals("", NavigationPolicy.viewPath("https://other.example/fly-3d/"));
     }
 
-    @Test public void pachinkoSharesRestoresAndStartsOnlyOnCanada() {
-        assertEquals("pachinko/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "pachinko/?node=synthetic"));
-        assertEquals("pachinko/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "pachinko"));
-        assertEquals(NavigationPolicy.CANADA_URL + "pachinko/", NavigationPolicy.startViewUrl("last", "pachinko/"));
-        assertEquals(NavigationPolicy.CANADA_URL + "pachinko/", NavigationPolicy.startViewUrl("pachinko/", "netgraph/"));
-        assertEquals("", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "pachinko-other/"));
-        assertEquals("", NavigationPolicy.viewPath("https://example.invalid/pachinko/"));
+    @Test public void retiredViewsAlwaysStartOnMapAndAreNeverShared() {
+        for (String view : new String[]{"fly-3d", "labs", "pachinko", "firehose", "chronoscope"}) {
+            for (String suffix : new String[]{"", "/", "/index.html"}) {
+                String url = NavigationPolicy.CANADA_URL + view + suffix + "?node=synthetic";
+                assertTrue(NavigationPolicy.isRetiredView(url));
+                assertEquals("", NavigationPolicy.viewPath(url));
+            }
+            assertFalse(NavigationPolicy.isRetiredView("https://other.example/" + view + "/"));
+            assertFalse(NavigationPolicy.isRetiredView(NavigationPolicy.CANADA_URL + view + "-other/"));
+            assertEquals(NavigationPolicy.CANADA_URL, NavigationPolicy.startViewUrl("last", view + "/"));
+            assertEquals(NavigationPolicy.CANADA_URL, NavigationPolicy.startViewUrl(view + "/", "netgraph/"));
+        }
     }
-    @Test public void firehoseSharesRestoresAndStartsOnlyOnCanada() {
-        assertEquals("firehose/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "firehose/?node=synthetic"));
-        assertEquals("firehose/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "firehose"));
-        assertEquals(NavigationPolicy.CANADA_URL + "firehose/", NavigationPolicy.startViewUrl("last", "firehose/"));
-        assertEquals(NavigationPolicy.CANADA_URL + "firehose/", NavigationPolicy.startViewUrl("firehose/", "netgraph/"));
-        assertEquals("", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "firehose-other/"));
-        assertEquals("", NavigationPolicy.viewPath("https://example.invalid/firehose/"));
-    }
-    @Test public void chronoscopeSharesRestoresAndStartsOnlyOnCanada() {
-        assertEquals("chronoscope/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "chronoscope/?node=synthetic"));
-        assertEquals("chronoscope/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "chronoscope"));
-        assertEquals(NavigationPolicy.CANADA_URL + "chronoscope/", NavigationPolicy.startViewUrl("last", "chronoscope/"));
-        assertEquals(NavigationPolicy.CANADA_URL + "chronoscope/", NavigationPolicy.startViewUrl("chronoscope/", "netgraph/"));
-        assertEquals("", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "chronoscope-other/"));
-        assertEquals("", NavigationPolicy.viewPath("https://example.invalid/chronoscope/"));
-    }
+
     @Test public void terminalSharesRestoresAndStartsOnlyOnCanada() {
         assertEquals("terminal/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "terminal/?node=example"));
         assertEquals("terminal/", NavigationPolicy.viewPath(NavigationPolicy.CANADA_URL + "terminal"));
@@ -55,15 +46,15 @@ public final class NavigationPolicyTest {
     @Test public void startViewChoiceIsLocalAndCannotSelectAnotherServer() {
         assertEquals(NavigationPolicy.CANADA_URL + "netgraph/", NavigationPolicy.startViewUrl("last", "netgraph/"));
         assertEquals(NavigationPolicy.CANADA_URL, NavigationPolicy.startViewUrl("", "netgraph/"));
-        assertEquals(NavigationPolicy.CANADA_URL + "labs/", NavigationPolicy.startViewUrl("labs/", "netgraph/"));
-        assertEquals(NavigationPolicy.CANADA_URL + "labs/", NavigationPolicy.startViewUrl(null, "labs/"));
-        assertEquals(NavigationPolicy.CANADA_URL + "labs/", NavigationPolicy.startViewUrl("https://example.invalid/", "labs/"));
+        assertEquals(NavigationPolicy.CANADA_URL, NavigationPolicy.startViewUrl("labs/", "netgraph/"));
+        assertEquals(NavigationPolicy.CANADA_URL, NavigationPolicy.startViewUrl(null, "labs/"));
+        assertEquals(NavigationPolicy.CANADA_URL, NavigationPolicy.startViewUrl("https://example.invalid/", "labs/"));
         assertEquals(NavigationPolicy.CANADA_URL, NavigationPolicy.startViewUrl("corrupt", "https://example.invalid/"));
     }
     @Test public void restoresOnlyCanadaViews() {
-        assertEquals("https://carto.canadaverse.org/labs/", NavigationPolicy.lastViewUrl("labs/"));
+        assertEquals(NavigationPolicy.CANADA_URL, NavigationPolicy.lastViewUrl("labs/"));
         assertEquals("https://carto.canadaverse.org/", NavigationPolicy.lastViewUrl("https://example.invalid"));
-        assertEquals("labs/", NavigationPolicy.viewPath("https://carto.canadaverse.org/labs/?experiment=mesh-loom"));
+        assertEquals("", NavigationPolicy.viewPath("https://carto.canadaverse.org/labs/?experiment=mesh-loom"));
     }
 
     @Test

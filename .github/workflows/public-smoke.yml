@@ -23,18 +23,12 @@ jobs:
         include:
           - suite: polish
             specs: visual-polish.spec.ts theme-cohesion.spec.ts
-          - suite: firehose
-            specs: firehose.spec.ts
-          - suite: pachinko
-            specs: pachinko.spec.ts
-          - suite: chronoscope
-            specs: chronoscope.spec.ts
+          - suite: views
+            specs: navigation.spec.ts mobile-ux.spec.ts terminal.spec.ts
           - suite: network
-            specs: netgraph-3d.spec.ts netgraph-regions.spec.ts audio-voices.spec.ts android-motion.spec.ts recovery.spec.ts cinematic.spec.ts display-upgrade.spec.ts navigation.spec.ts
+            specs: netgraph-3d.spec.ts netgraph-regions.spec.ts audio-voices.spec.ts android-motion.spec.ts recovery.spec.ts cinematic.spec.ts display-upgrade.spec.ts
           - suite: map
-            specs: dock-terrain.spec.ts terrain.spec.ts mobile-ux.spec.ts terminal.spec.ts terminal-flight.spec.ts ui-audit.spec.ts scopes.spec.ts animation-performance.spec.ts
-          - suite: labs
-            specs: labs.spec.ts labs-mobile-ux.spec.ts labs-ui-audit.spec.ts
+            specs: dock-terrain.spec.ts terrain.spec.ts ui-audit.spec.ts scopes.spec.ts animation-performance.spec.ts
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

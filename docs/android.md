@@ -1,14 +1,13 @@
 # CartoLite for Android
 
 CartoLite for Android is the official signed Android presentation of the
-public live map. The repository targets candidate 1.1.3; the public APK remains
-1.1.2 until release checks are complete. It uses the same production frontend and public API as the
+public live map. This release targets Android 1.2.1. It uses the same production frontend and public API as the
 browser, so map, sound, privacy, and topology updates do not wait for a new APK.
 
 ## Motion and animation defaults
 
 From the Canada 0.15.4 frontend, the Android app defaults to **Full motion** with
-**Spectacle** effects across Map, Netgraph and Labs. This also applies to existing
+**Spectacle** effects across Map, Netgraph and Terminal. This also applies to existing
 profiles that have no motion setting. Saved Full, System and Reduced choices
 are preserved; use **Display → Motion → Full** to change an existing choice.
 Sound remains opt-in, graphics quality remains automatic, and the initial
@@ -32,14 +31,12 @@ The implementation uses Android platform APIs and WebView only. There is no
 Compose, AndroidX runtime, analytics SDK, advertising SDK, JavaScript bridge,
 background service, account, notification channel, or downloaded audio.
 
-The exact trusted CartoLite origin also includes `/labs/`. Labs therefore stays
-inside the same immersive WebView and inherits native keep-awake and lifecycle
-recovery without an APK update or a broader navigation allowlist.
+The app opens Map, Netgraph and Terminal on the trusted Canada origin. Retired bookmarks and saved startup choices return to Map.
 
 ## Identity
 
 - Package: `org.canadaverse.cartolite`
-- Candidate app version: `1.1.3` (`versionCode` 5)
+- Candidate app version: `1.2.1` (`versionCode` 9)
 - Minimum Android: 8.0 / API 26
 - Target Android: 16 / API 36
 - Release certificate: `android/signing/cartolite-release-cert.pem`
@@ -87,9 +84,6 @@ Canada-only, at most 32 entries and at most 128 KiB; otherwise the URL is restor
 Reload does not add another history entry. Full-motion and sound preferences are
 unchanged. [Patch scope and acceptance](android-ui-ux-2026-10-14.md).
 
-## 1.1.3 Chronoscope navigation
+## 1.2.1 navigation
 
-Chronoscope is available in the web view picker and native starting-view choices.
-Last-view restoration, loading labels and Share view retain the correct Canada
-Chronoscope path. Existing app data, permissions, package and signing identity stay
-unchanged. API 26/36 checks include recreation into the Chronoscope route.
+Use the current view button to switch views. Launcher shortcuts open Netgraph and Terminal. Ordinary 3D stays available in the web controls.
