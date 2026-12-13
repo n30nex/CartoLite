@@ -623,6 +623,7 @@ async function start(): Promise<void> {
       mapElement.dataset.viewSource = 'home';
       liveMap.home(initial.nodes, false);
     }
+    if (!requestedSelection) liveMap.showFirstMesh(initial);
 
     liveMap.map.on('moveend', () => {
       if (document.documentElement.hasAttribute('data-terminal-flight') || (mapElement.dataset.terminalFlight && mapElement.dataset.terminalFlight !== 'off')) return;
