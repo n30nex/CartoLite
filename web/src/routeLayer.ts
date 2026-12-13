@@ -555,7 +555,10 @@ function createProgram(gl: GL): WebGLProgram {
     }
   `);
   const program = gl.createProgram();
-  if (!program) throw new Error('Unable to create route stroke program');
+  if (!program) {
+    gl.deleteShader(vertex); gl.deleteShader(fragment);
+    throw new Error('Unable to create route stroke program');
+  }
   gl.attachShader(program, vertex); gl.attachShader(program, fragment); gl.linkProgram(program);
   gl.deleteShader(vertex); gl.deleteShader(fragment);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { const error = gl.getProgramInfoLog(program); gl.deleteProgram(program); throw new Error(`Route stroke link failed: ${error}`); }
@@ -565,7 +568,8 @@ function compileShader(gl: GL, type: number, source: string): WebGLShader {
   const shader = gl.createShader(type);
   if (!shader) throw new Error('Unable to create route shader');
   gl.shaderSource(shader, source); gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) { const error = gl.getShaderInfoLog(shader); gl.deleteShader(shader); throw new Error(`Route shader failed: ${error}`); }
+  // Link status covers both compiles. A synchronous query here would stall
+  // before even submitting the other shader to the graphics driver.
   return shader;
 }
 function parseColor(color: string): [number, number, number] {

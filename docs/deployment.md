@@ -11,6 +11,10 @@ Published images receive the browser-visible CARTO vector project key at build t
 
 An owner-approved no-Actions release follows the separate [manual Pi release exception](manual-release.md). Native ARM64 build stages cross-compile the final binary from BuildKit's `TARGETOS` and `TARGETARCH`; the published image remains `linux/amd64` and must execute successfully on both the Pi's emulated validation path and the native x86_64 pre-production host.
 
+## Candidate checks
+
+Actions builds and scans one Linux image per revision. Six isolated browser suites load that same image, verify the image ID and revision, and start separate synthetic brokers. The startup suite measures a cold renderer before the functional checks. Only the graphics driver’s shader cache can persist between its later control and palette checks. Browser profiles and responses are fresh. The main-branch publisher verifies the image again after all browser and Android checks pass. Release tags promote the attested digest.
+
 ## Install
 
 Copy `.env.example` to `.env`, pin `CARTOLITE_IMAGE` to a release digest, and add private MQTT values. Leave `REGION_ALLOWLIST` blank to use the release's maintained Canada MQTT region list. Set an exact comma-separated list only to intentionally restrict coverage. Then:

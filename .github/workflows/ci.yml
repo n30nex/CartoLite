@@ -157,20 +157,14 @@ jobs:
       - name: Report frontend artifact sizes
         run: node scripts/report-frontend-size.mjs web/dist
 
-  container:
-    name: Container integration, browser, privacy, and scan
+  image:
+    name: Build and scan the candidate once
     needs: [backend, frontend]
-    # Keep the browser dependency environment stable across hosted-runner rollouts.
     runs-on: ubuntu-24.04
-    # The expanded scope UI and 4k-node/7k-route journeys need orchestration
-    # headroom beyond the old 60m job. Every per-test/frame/work budget remains
-    # unchanged, and browsers still run one at a time for meaningful timings.
-    timeout-minutes: 75
-    permissions:
-      contents: read
-      packages: write
-      attestations: write
-      id-token: write
+    timeout-minutes: 20
+    outputs:
+      artifact: ${{ steps.bundle.outputs.artifact }}
+      image_id: ${{ steps.bundle.outputs.image_id }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -180,11 +174,6 @@ jobs:
           node-version: 24.22.1
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Install browser test dependencies
-        working-directory: web
-        run: |
-          npm ci
-          docker pull mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
       - name: Set up Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Read build identity
@@ -227,6 +216,67 @@ jobs:
           bash scripts/report-image-size.sh cartolite:ci
           test "$(docker image inspect cartolite:ci --format '{{.Config.User}}')" = "65532:65532"
           test "$(docker image inspect cartolite:ci --format '{{.Architecture}}')" = "amd64"
+      - name: Trivy HIGH/CRITICAL gate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: cartolite:ci
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Freeze the image for all checks
+        id: bundle
+        run: |
+          echo "artifact=cartolite-image-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "image_id=$(docker image inspect -f '{{.Id}}' cartolite:ci)" >> "$GITHUB_OUTPUT"
+          docker save cartolite:ci -o "$RUNNER_TEMP/cartolite.tar"
+      - name: Share the single candidate within the run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.bundle.outputs.artifact }}
+          path: ${{ runner.temp }}/cartolite.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  container:
+    name: Container integration, browser, privacy (${{ matrix.suite }})
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    # Separate software rendering workloads by machine, never parallel browsers
+    # on a shared CPU. Each suite starts a fresh broker and the identical image.
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [startup, flight, audit, experiments, density, journeys]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.1
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install browser test dependencies
+        working-directory: web
+        run: |
+          npm ci
+          docker pull mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
+      - name: Verify candidate identity
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUNDLE: ${{ needs.image.outputs.artifact }}
+          EXPECTED_ID: ${{ needs.image.outputs.image_id }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$BUNDLE" --dir "$RUNNER_TEMP/image"
+          docker load -i "$RUNNER_TEMP/image/cartolite.tar"
+          test "$(docker image inspect -f '{{.Id}}' cartolite:ci)" = "$EXPECTED_ID"
+          test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' cartolite:ci)" = "$GITHUB_SHA"
       - name: Start synthetic broker and CartoLite
         shell: bash
         run: |
@@ -255,20 +305,23 @@ jobs:
           bash scripts/publish-fixture.sh cartolite-mqtt testdata/synthetic-live.ndjson
           bash scripts/integration-smoke.sh http://127.0.0.1:39476 artifacts/integration cartolite-mqtt
       - name: Bounded load smoke
+        if: matrix.suite == 'density'
         run: bash scripts/performance-smoke.sh http://127.0.0.1:39476 cartolite-mqtt
       - name: Terminal geography on mobile WebKit
+        if: matrix.suite == 'startup'
         working-directory: web
         env:
           CARTOLITE_BASE_URL: http://127.0.0.1:39476
           PLAYWRIGHT_HTML_OUTPUT_DIR: terminal-startup-playwright-report
         run: bash ../scripts/browser-ci.sh terminal.spec.ts --project mobile-webkit --grep 'Terminal keeps geographic controls' --repeat-each 3 --retries 0 --output terminal-startup-test-results
       - name: First mesh paint with a blocked provider
+        if: matrix.suite == 'startup'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: first-paint-playwright-report
         run: bash ../scripts/browser-ci.sh first-paint.spec.ts --retries 0 --output first-paint-test-results
       - name: Preserve first paint timings and search review
-        if: always()
+        if: always() && matrix.suite == 'startup'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-first-paint-review
@@ -277,12 +330,13 @@ jobs:
             web/first-paint-playwright-report/
           retention-days: 7
       - name: Map and Terminal free flight and graphics recovery
+        if: matrix.suite == 'flight'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: flight-playwright-report
         run: bash ../scripts/browser-ci.sh terminal-flight.spec.ts fly3d.spec.ts --output flight-test-results
       - name: Preserve Terminal flight review
-        if: always()
+        if: always() && matrix.suite == 'flight'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-terminal-flight-review
@@ -291,12 +345,13 @@ jobs:
             web/flight-test-results/
             web/flight-playwright-report/
       - name: Terminal presentation and isolation
+        if: matrix.suite == 'flight'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: terminal-playwright-report
         run: bash ../scripts/browser-ci.sh terminal.spec.ts --output terminal-test-results
       - name: Preserve Terminal review screenshots
-        if: always()
+        if: always() && matrix.suite == 'flight'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-terminal-review
@@ -305,13 +360,14 @@ jobs:
             web/terminal-test-results/
             web/terminal-playwright-report/
       - name: UI audit and recovery regressions
+        if: matrix.suite == 'audit'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: ux-audit-playwright-report
         # Select tagged region cases across files, including touch/compositing.
         run: bash ../scripts/browser-ci.sh --grep 'UI audit|@animation-perf|@regions|@netgraph-scale|@scopes' --output ux-audit-test-results
       - name: Preserve UI audit screenshots for early review
-        if: always()
+        if: always() && matrix.suite == 'audit'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-ui-audit
@@ -320,13 +376,14 @@ jobs:
             web/ux-audit-test-results/
             web/ux-audit-playwright-report/
       - name: Terrain controls and saved preferences before the full browser suite
+        if: matrix.suite == 'startup'
         working-directory: web
         env:
           CARTOLITE_BASE_URL: http://127.0.0.1:39476
           PLAYWRIGHT_HTML_OUTPUT_DIR: startup-playwright-report
         run: bash ../scripts/browser-ci.sh dock-terrain.spec.ts --project desktop --repeat-each 3 --retries 0 --output startup-test-results
       - name: Preserve startup diagnostics
-        if: always()
+        if: always() && matrix.suite == 'startup'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-startup-review
@@ -337,6 +394,7 @@ jobs:
             web/terminal-startup-playwright-report/
           retention-days: 7
       - name: Live map journey in a fresh browser process
+        if: matrix.suite == 'startup'
         working-directory: web
         env:
           CARTOLITE_BASE_URL: http://127.0.0.1:39476
@@ -361,7 +419,7 @@ jobs:
           publisher_pid="$!"
           bash ../scripts/browser-ci.sh visual-smoke.spec.ts --output live-map-test-results
       - name: Preserve live map journey evidence
-        if: always()
+        if: always() && matrix.suite == 'startup'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-live-map-review
@@ -369,12 +427,13 @@ jobs:
             web/live-map-test-results/
             web/live-map-playwright-report/
       - name: Visual polish framing, navigation and recovery
+        if: matrix.suite == 'startup'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: polish-playwright-report
         run: bash ../scripts/browser-ci.sh visual-polish.spec.ts theme-cohesion.spec.ts --retries 0 --output polish-test-results
       - name: Preserve visual polish evidence
-        if: always()
+        if: always() && matrix.suite == 'startup'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: visual-polish-${{ github.sha }}
@@ -382,12 +441,13 @@ jobs:
             web/polish-test-results/
             web/polish-playwright-report/
       - name: Chronoscope live time, interaction and scale
+        if: matrix.suite == 'experiments'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: chrono-playwright-report
         run: bash ../scripts/browser-ci.sh chronoscope.spec.ts --retries 0 --output chrono-test-results
       - name: Preserve Chronoscope evidence
-        if: always()
+        if: always() && matrix.suite == 'experiments'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-chronoscope-review
@@ -396,12 +456,13 @@ jobs:
             web/chrono-test-results/
             web/chrono-playwright-report/
       - name: Pachinko physics, type buckets and responsive drawing
+        if: matrix.suite == 'experiments'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: pachinko-playwright-report
         run: bash ../scripts/browser-ci.sh pachinko.spec.ts --retries 0 --output pachinko-test-results
       - name: Preserve Pachinko evidence
-        if: always()
+        if: always() && matrix.suite == 'experiments'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-pachinko-review
@@ -410,12 +471,13 @@ jobs:
             web/pachinko-test-results/
             web/pachinko-playwright-report/
       - name: Firehose physics, GPU presentation and recovery
+        if: matrix.suite == 'experiments'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: firehose-playwright-report
         run: bash ../scripts/browser-ci.sh firehose.spec.ts --retries 0 --output firehose-test-results
       - name: Preserve Firehose evidence
-        if: always()
+        if: always() && matrix.suite == 'experiments'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-firehose-review
@@ -424,12 +486,13 @@ jobs:
             web/firehose-test-results/
             web/firehose-playwright-report/
       - name: Long-session resource and background checks
+        if: matrix.suite == 'experiments'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: session-playwright-report
         run: bash ../scripts/browser-ci.sh long-session.spec.ts --project desktop --retries 0 --output session-test-results
       - name: Preserve long-session diagnostics
-        if: always()
+        if: always() && matrix.suite == 'experiments'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-session-review
@@ -438,6 +501,7 @@ jobs:
             web/session-test-results/
             web/session-playwright-report/
       - name: Terrain visual regression
+        if: matrix.suite == 'density'
         working-directory: web
         env:
           CARTOLITE_BASE_URL: http://127.0.0.1:39476
@@ -447,11 +511,13 @@ jobs:
       # viewports with no live publisher competing for the renderer CPU.
       # Preserve every case, route count and timing limit; do not run it twice.
       - name: Dense-scene performance budgets
+        if: matrix.suite == 'density'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: scale-playwright-report
         run: bash ../scripts/browser-ci.sh scale-smoke.spec.ts --grep-invert @terrain --output scale-test-results
       - name: Desktop and mobile Playwright smoke
+        if: matrix.suite == 'journeys'
         working-directory: web
         env:
           CARTOLITE_BASE_URL: http://127.0.0.1:39476
@@ -480,20 +546,11 @@ jobs:
             [[ "$spec" = e2e/visual-smoke.spec.ts ]] || specs+=("${spec#e2e/}")
           done
           bash ../scripts/browser-ci.sh "${specs[@]}" --grep-invert '@first-paint|Visual polish|Theme cohesion|long session|Firehose|Pachinko|Chronoscope|UI audit|@animation-perf|@scopes|@terrain|@regions|@netgraph-scale|Terminal|unavailable character readback|keeps a 4k-node / 7k-route first view responsive'
-      - name: Trivy HIGH/CRITICAL gate
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: image
-          image-ref: cartolite:ci
-          format: table
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
       - name: Upload browser and integration evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: cartolite-ci-evidence
+          name: cartolite-ci-evidence-${{ matrix.suite }}
           path: |
             artifacts/integration/
             web/test-results/
@@ -508,15 +565,47 @@ jobs:
             web/terminal-playwright-report/
           retention-days: ${{ github.event_name == 'pull_request' && 3 || 30 }}
           if-no-files-found: ignore
+      - name: Container logs
+        if: failure()
+        run: docker logs cartolite || true
+      - name: Clean up containers
+        if: always()
+        run: |
+          docker rm --force cartolite cartolite-mqtt >/dev/null 2>&1 || true
+          docker network rm cartolite-ci >/dev/null 2>&1 || true
+
+  candidate:
+    name: Publish the exact tested image
+    needs: [image, container, android]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+      attestations: write
+      id-token: write
+    steps:
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Verify candidate identity
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUNDLE: ${{ needs.image.outputs.artifact }}
+          EXPECTED_ID: ${{ needs.image.outputs.image_id }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$BUNDLE" --dir "$RUNNER_TEMP/image"
+          docker load -i "$RUNNER_TEMP/image/cartolite.tar"
+          test "$(docker image inspect -f '{{.Id}}' cartolite:ci)" = "$EXPECTED_ID"
+          test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' cartolite:ci)" = "$GITHUB_SHA"
       - name: Log in to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish exact-SHA candidate
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         id: publish
         shell: bash
         run: |
@@ -528,20 +617,11 @@ jobs:
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Attest exact-SHA candidate
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.publish.outputs.digest }}
           push-to-registry: true
-      - name: Container logs
-        if: failure()
-        run: docker logs cartolite || true
-      - name: Clean up containers
-        if: always()
-        run: |
-          docker rm --force cartolite cartolite-mqtt >/dev/null 2>&1 || true
-          docker network rm cartolite-ci >/dev/null 2>&1 || true
 
   android:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies) }}
@@ -600,13 +680,22 @@ jobs:
   required:
     name: CI / Required
     if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies) }}
-    needs: [backend, frontend, container, android]
+    needs: [backend, frontend, image, container, android, candidate]
     runs-on: ubuntu-latest
     steps:
       - name: Require every gate
         env:
           BACKEND: ${{ needs.backend.result }}
           FRONTEND: ${{ needs.frontend.result }}
+          IMAGE: ${{ needs.image.result }}
+          CANDIDATE: ${{ needs.candidate.result }}
           CONTAINER: ${{ needs.container.result }}
           ANDROID: ${{ needs.android.result }}
-        run: test "$BACKEND" = success -a "$FRONTEND" = success -a "$CONTAINER" = success -a "$ANDROID" = success
+        run: |
+          test "$BACKEND" = success -a "$FRONTEND" = success -a "$IMAGE" = success
+          test "$CONTAINER" = success -a "$ANDROID" = success
+          if [[ "$GITHUB_EVENT_NAME" = push && "$GITHUB_REF" = refs/heads/main ]]; then
+            test "$CANDIDATE" = success
+          else
+            test "$CANDIDATE" = skipped
+          fi
