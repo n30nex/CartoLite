@@ -133,8 +133,18 @@ public class ShellTest {
             awaitPage(scenario);
             scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL + "?node=visual-a",
                     ((WebView) activity.findViewById(R.id.web_view)).getUrl()));
-            scenario.onActivity(activity -> activity.onNewIntent(new Intent(Intent.ACTION_VIEW,
-                    Uri.parse(NavigationPolicy.CANADA_URL + "firehose/?node=one&node=two"))));
+            scenario.onActivity(activity -> {
+                // ActivityScenario tracks lifecycle changes using the launch intent.
+                // Keep that identity for teardown after testing the warm app link.
+                Intent launch = activity.getIntent();
+                try {
+                    activity.onNewIntent(new Intent(activity, FixtureActivity.class)
+                            .setAction(Intent.ACTION_VIEW)
+                            .setData(Uri.parse(NavigationPolicy.CANADA_URL + "firehose/?node=one&node=two")));
+                } finally {
+                    activity.setIntent(launch);
+                }
+            });
             awaitPage(scenario);
             scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL,
                     ((WebView) activity.findViewById(R.id.web_view)).getUrl()));
