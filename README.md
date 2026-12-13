@@ -1,6 +1,6 @@
 # CartoLite Canada
 
-[What changed in 0.26.2](docs/releases/0.26.2.md) · Press **/** to find a node. Use the view menu to explore the other live scenes.
+[What changed in 0.26.3](docs/releases/0.26.3.md) · Press **/** to find a node. Use the view menu to explore the other live scenes.
 
 **See and hear the Canadian MeshCore network in motion.**
 
@@ -32,6 +32,8 @@ The dock keeps **Map**, **Netgraph** and **Terminal** close at hand. **Experimen
 </p>
 
 ## Everyday controls
+
+**Follow → Ignore** skips the selected nodes in every Follow area. Pick a node from the current activity, search by label or use **Ignore in Follow** on its card. **Allow** and **Clear list** undo the choice. This browser remembers the list for this site. Packets still animate and sound as usual.
 
 - **Find, inspect and follow:** search public node names, inspect confirmed neighbours and routes, or use ten-second Live Follow with a countdown, area/node scopes and Hold/Next controls.
 - **Make it yours:** Aurora, Glacier, Ember and Violet interface palettes; light/dark panels; Night, Daylight and Streets scenes; six route presets and advanced line controls. Terminal has its own colour/font studio.
