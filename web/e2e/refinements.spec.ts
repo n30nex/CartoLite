@@ -68,7 +68,7 @@ for (const path of ['/', '/netgraph/']) {
   });
 }
 
-for (const path of ['/', '/netgraph/', '/labs/']) {
+for (const path of ['/', '/netgraph/', '/terminal/']) {
   test(`${path} offers a working retry after its initial state request fails`, async ({ page }) => {
     let requests = 0;
     await page.route('**/api/state', (route) => {
@@ -85,8 +85,8 @@ for (const path of ['/', '/netgraph/', '/labs/']) {
     await expect(retry).toBeVisible();
     await expect(page.getByRole('alert')).toContainText('Check your connection');
     await retry.click();
-    if (path === '/') await expect(page.locator('#map')).toHaveAttribute('data-render-state', 'idle');
-    else await expect(page.locator(path === '/labs/' ? '#labs-app' : '#netgraph-app')).toHaveAttribute('data-loading', 'false');
+    if (path !== '/netgraph/') await expect(page.locator('#map')).toHaveAttribute('data-render-state', 'idle');
+    else await expect(page.locator('#netgraph-app')).toHaveAttribute('data-loading', 'false');
     await expect(retry).toBeHidden();
     expect(requests).toBe(2);
   });

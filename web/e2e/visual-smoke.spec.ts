@@ -41,15 +41,11 @@ test('renders the live route map and privacy-safe state', async ({ page }, testI
   const response = await stateResponse;
   const state = await response.json() as Record<string, unknown>;
 
-  await openViewMenu(page, 'Labs');
-  await expect(page.locator('#labs-options a')).toHaveCount(4);
-  for (const [name, experience] of [['Packet Pond', 'packet-pond'], ['Firefly Meadow', 'firefly-meadow'], ['Mesh Loom', 'mesh-loom'], ['Little Mesh Villages', 'little-mesh-villages']]) {
-    const link = page.getByRole('link', { name: `Open CartoLite ${name}`, exact: true });
-    await expect(link).toBeVisible();
-    await expect(link).toHaveAttribute('href', `/labs/?experiment=${experience}`);
-  }
+  await openViewMenu(page);
+  await expect(page.locator('#view-panel .dock-views a')).toHaveText(['Map', 'Netgraph', 'Terminal']);
+  await expect(page.locator('#view-panel [aria-current="page"]')).toHaveText('Map');
   await page.keyboard.press('Escape');
-  if (mobile) await page.keyboard.press('Escape');
+  await expect(page.locator('#view-button')).toBeFocused();
 
   await expect(page.locator('#map .maplibregl-canvas')).toBeVisible();
   await expect(page.locator('.map-grade')).toBeVisible();

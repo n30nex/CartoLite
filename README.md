@@ -1,14 +1,14 @@
 # CartoLite Canada
 
-[What changed in 0.27.0](docs/releases/0.27.0.md) · Press **/** to find a node. Use the view menu to explore the other live scenes.
+[What changed in 0.28.0](docs/releases/0.28.0.md) · Press **/** to find a node. Open the current view in the dock to switch views.
 
 **See and hear the Canadian MeshCore network in motion.**
 
 [Open the live map](https://carto.canadaverse.org/) · [Android app](https://canadaverse.org/cartolite/) · [Latest release](https://github.com/n30nex/CartoLite/releases/latest) · [Host your own mesh](https://github.com/n30nex/CartoLite-Server)
 
-CartoLite turns the Canada MQTT feed into a compact live map, an interactive topology diagram and a collection of visual experiments. Packets animate only when observed; retained routes show confirmed links.
+CartoLite turns the Canada MQTT feed into a compact live map, an interactive topology diagram and a customisable Terminal. Packets animate only when observed. Retained routes show confirmed links.
 
-![CartoLite's map, terrain and compact layer controls](https://github.com/n30nex/CartoLite/releases/latest/download/map-overview-desktop.png)
+![CartoLite map with scope controls](https://github.com/n30nex/CartoLite/releases/download/v0.28.0/scope-focus-1280.png)
 
 *Current-release interface, captured in Actions with synthetic traffic. [More screenshots and verification](https://github.com/n30nex/CartoLite/releases/latest).*
 
@@ -16,19 +16,15 @@ CartoLite turns the Canada MQTT feed into a compact live map, an interactive top
 
 | View | What you can do |
 |---|---|
-| **Map** | Watch confirmed hops on a geographic map; explore terrain, buildings, heatmaps and optional 3D. |
+| **Map** | Watch confirmed hops on a geographic map. Explore terrain, buildings, heatmaps and optional 3D. |
 | **Netgraph** | Follow the topology with recognizable geographic groups, optional 3D, region filters and draggable region layouts. |
-| **Terminal** | Explore a live BBS map with Braille, ASCII, pixel and cel-shaded modes. **Fly 3D** adds free flight, shaded buildings and polygon node beacons; your colours and fonts carry over. |
-| **Fly 3D** | Fly through the regular Night, Daylight or Streets map with terrain, buildings, node beacons and live traffic. Find it under Experimental or in the map's Terrain controls. |
-| **Chronoscope** | Orbit a growing, session-only sculpture of observed packets and routes. |
-| **Firehose** | Watch linked packet beads tumble into a 3D box; tilt it to pour them out. |
-| **Pachinko** | Watch individual packets bounce into colour-coded buckets and overflow into a drain. |
+| **Terminal** | Explore the same traffic in Braille, ASCII, pixel or cel-shaded styles with your own colours and fonts. |
 
-The dock keeps **Map**, **Netgraph** and **Terminal** close at hand. **Experimental** groups Fly 3D, Chronoscope, Firehose and Pachinko. **Labs** adds Packet Pond, Firefly Meadow, Mesh Loom and Little Mesh Villages. On phones, these live in one View picker.
+Open the current view button to switch destinations. Select a station first to carry it across views. Netgraph shows stations with confirmed connections. Use **3D** for terrain or to orbit the graph.
 
 <p>
-  <img src="https://github.com/n30nex/CartoLite/releases/latest/download/firehose-active-flow-desktop.png" width="49%" alt="Luminous packets falling into the Firehose box">
-  <img src="https://github.com/n30nex/CartoLite/releases/latest/download/pachinko-live-desktop.png" width="49%" alt="Packets falling through Pachinko into type-specific buckets">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.28.0/picker-map.png" width="49%" alt="Current view picker on the map">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.28.0/netgraph-inspected-traffic.png" width="49%" alt="Inspecting a station in Netgraph">
 </p>
 
 ## Everyday controls
@@ -37,14 +33,14 @@ The dock keeps **Map**, **Netgraph** and **Terminal** close at hand. **Experimen
 
 - **Find, inspect and follow:** search public node names, inspect confirmed neighbours and routes, or use ten-second Live Follow with a countdown, area/node scopes and Hold/Next controls.
 - **Make it yours:** Aurora, Glacier, Ember and Violet interface palettes; light/dark panels; Night, Daylight and Streets scenes; six route presets and advanced line controls. Terminal has its own colour/font studio.
-- **Fly through the map:** open **Experimental → Fly 3D**, or use Terminal's glowing **Fly 3D** button for ASCII flight. Drag to look, WASD/arrows to move, Q/E for height, and Shift to boost; phones have held movement controls. Auto adjusts map resolution during flight startup and movement, then restores sharpness when you stop. Choose Full to keep native resolution. Exit restores the previous camera and layers. Node beacons show locations, not measured antenna heights; missing terrain is clearly marked as flat flight.
+- **Scopes** highlights visible stations. Select a scope in the legend and compare local activity with published and planning boundaries.
 - **Hear the mesh:** [31 opt-in sound voices](docs/sound-voices.md), including Dial-up Modem, with preview and volume controls. Only eligible visible live hops make sound.
 - **Phone-friendly:** one compact view picker, coordinated sheets, touch controls, reduced-motion support and recovery after sleep or a lost connection.
 - **A small service:** one Go process, bounded memory and one atomic topology checkpoint. No database, accounts, chat, visitor analytics or persistent packet history.
 
 Canada adds maintained MQTT region coverage, detailed region outlines and a local legend. Map uses CARTO vector tiles; relief uses Mapzen and buildings use OpenFreeMap, with attribution retained.
 
-The **Canada-only Android app** wraps the hosted pages with immersive display, keep-awake and lifecycle recovery. Get the signed APK and installation details from [Canadaverse](https://canadaverse.org/cartolite/). The **1.2.0** update adds a native settings sheet and launcher shortcuts for Netgraph, Fly 3D and Terminal. Hosted scene changes arrive without an APK reinstall.
+The **Canada-only Android app** adds immersive display, keep-awake, native settings and launcher shortcuts for Netgraph and Terminal. [Download the signed APK](https://canadaverse.org/cartolite/).
 
 ## Hosting
 
@@ -88,6 +84,6 @@ Canada CI also checks the Android shell on API 26 and 36. A web release does not
 
 ## Documentation
 
-[Deployment](docs/deployment.md) · [Operations and recovery](docs/operations.md) · [Architecture](docs/architecture.md) · [Data sources](docs/data-sources.md) · [Netgraph](docs/netgraph.md) · [Terminal](docs/terminal-view-plan-2026-10-17.md) · [Chronoscope](docs/chronoscope.md) · [Firehose](docs/firehose.md) · [Pachinko](docs/pachinko.md) · [Labs](docs/labs.md) · [Android](docs/android.md) · [Roadmap](docs/roadmap.md)
+[Deployment](docs/deployment.md) · [Operations and recovery](docs/operations.md) · [Architecture](docs/architecture.md) · [Data sources](docs/data-sources.md) · [Netgraph](docs/netgraph.md) · [Terminal](docs/terminal-view-plan-2026-10-17.md) · [Android](docs/android.md) · [Roadmap](docs/roadmap.md)
 
 [MIT licensed](LICENSE).

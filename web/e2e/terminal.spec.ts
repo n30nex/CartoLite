@@ -198,7 +198,7 @@ test('Terminal stays compact and keeps selection when switching views', async ({
   await page.keyboard.press('Escape');
   await openViewMenu(page);
   const links = page.locator('.dock-views a');
-  expect((await links.allTextContents()).slice(0,3)).toEqual(['Map','Netgraph','Terminal']);
+  await expect(links).toHaveText(['Map','Netgraph','Terminal']);
   const controls = (await page.locator('.controls').boundingBox())!;
   expect(controls.x).toBeGreaterThanOrEqual(0); expect(controls.x+controls.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.screenshot({path:info.outputPath('terminal-navigation.png')});
@@ -249,11 +249,11 @@ test('Terminal stays interactive while its graphics programs prepare', async ({p
   await expect(page.locator('html')).toHaveAttribute('data-fixture-streams-active','1');
   await page.locator('#find-button').click();await page.locator('#node-search').fill('Visual');
   await expect(page.locator('.node-search-result')).toHaveCount(3);
-  await expect(page.locator('#terminal-flight-button')).toBeDisabled();
+  await expect(page.locator('#view-button')).toBeEnabled();
   await page.keyboard.press('Escape');
   await page.evaluate(()=>(window as any).holdTerminalPrograms=false);
   await expect(page.locator('#map')).toHaveAttribute('data-terminal-renderer','webgl2');
-  await expect(page.locator('#terminal-flight-button')).toBeEnabled();
+  await expect(page.locator('#view-button')).toBeEnabled();
   await expect(page.locator('html')).toHaveAttribute('data-fixture-streams-active','1');
 });
 
@@ -270,7 +270,7 @@ test('Terminal starts with native shader checks when parallel compilation is una
   });
   await page.goto('/terminal/');
   await expect(page.locator('#map')).toHaveAttribute('data-terminal-renderer','webgl2',{timeout:10_000});
-  await expect(page.locator('#terminal-flight-button')).toBeEnabled();
+  await expect(page.locator('#view-button')).toBeEnabled();
   await expect(page.locator('html')).toHaveAttribute('data-fixture-streams-active','1');
 });
 

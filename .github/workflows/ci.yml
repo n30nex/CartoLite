@@ -252,7 +252,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [startup, flight, audit, experiments, density, journeys]
+        suite: [startup, views, audit, sessions, density, journeys]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -329,29 +329,20 @@ jobs:
             web/first-paint-test-results/
             web/first-paint-playwright-report/
           retention-days: 7
-      - name: Map and Terminal free flight and graphics recovery
-        if: matrix.suite == 'flight'
+      - name: Three-view navigation, selection and legacy links
+        if: matrix.suite == 'views'
         working-directory: web
         env:
-          PLAYWRIGHT_HTML_OUTPUT_DIR: flight-playwright-report
-        run: bash ../scripts/browser-ci.sh terminal-flight.spec.ts fly3d.spec.ts --output flight-test-results
-      - name: Preserve Terminal flight review
-        if: always() && matrix.suite == 'flight'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cartolite-terminal-flight-review
-          retention-days: 30
-          path: |
-            web/flight-test-results/
-            web/flight-playwright-report/
+          PLAYWRIGHT_HTML_OUTPUT_DIR: views-playwright-report
+        run: bash ../scripts/browser-ci.sh navigation.spec.ts --retries 0 --output views-test-results
       - name: Terminal presentation and isolation
-        if: matrix.suite == 'flight'
+        if: matrix.suite == 'views'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: terminal-playwright-report
         run: bash ../scripts/browser-ci.sh terminal.spec.ts --output terminal-test-results
       - name: Preserve Terminal review screenshots
-        if: always() && matrix.suite == 'flight'
+        if: always() && matrix.suite == 'views'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-terminal-review
@@ -440,59 +431,14 @@ jobs:
           path: |
             web/polish-test-results/
             web/polish-playwright-report/
-      - name: Chronoscope live time, interaction and scale
-        if: matrix.suite == 'experiments'
-        working-directory: web
-        env:
-          PLAYWRIGHT_HTML_OUTPUT_DIR: chrono-playwright-report
-        run: bash ../scripts/browser-ci.sh chronoscope.spec.ts --retries 0 --output chrono-test-results
-      - name: Preserve Chronoscope evidence
-        if: always() && matrix.suite == 'experiments'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cartolite-chronoscope-review
-          retention-days: 7
-          path: |
-            web/chrono-test-results/
-            web/chrono-playwright-report/
-      - name: Pachinko physics, type buckets and responsive drawing
-        if: matrix.suite == 'experiments'
-        working-directory: web
-        env:
-          PLAYWRIGHT_HTML_OUTPUT_DIR: pachinko-playwright-report
-        run: bash ../scripts/browser-ci.sh pachinko.spec.ts --retries 0 --output pachinko-test-results
-      - name: Preserve Pachinko evidence
-        if: always() && matrix.suite == 'experiments'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cartolite-pachinko-review
-          retention-days: 7
-          path: |
-            web/pachinko-test-results/
-            web/pachinko-playwright-report/
-      - name: Firehose physics, GPU presentation and recovery
-        if: matrix.suite == 'experiments'
-        working-directory: web
-        env:
-          PLAYWRIGHT_HTML_OUTPUT_DIR: firehose-playwright-report
-        run: bash ../scripts/browser-ci.sh firehose.spec.ts --retries 0 --output firehose-test-results
-      - name: Preserve Firehose evidence
-        if: always() && matrix.suite == 'experiments'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cartolite-firehose-review
-          retention-days: 7
-          path: |
-            web/firehose-test-results/
-            web/firehose-playwright-report/
       - name: Long-session resource and background checks
-        if: matrix.suite == 'experiments'
+        if: matrix.suite == 'sessions'
         working-directory: web
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: session-playwright-report
         run: bash ../scripts/browser-ci.sh long-session.spec.ts --project desktop --retries 0 --output session-test-results
       - name: Preserve long-session diagnostics
-        if: always() && matrix.suite == 'experiments'
+        if: always() && matrix.suite == 'sessions'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cartolite-session-review
@@ -543,9 +489,9 @@ jobs:
           # Keep every remaining file and the existing per-test/runtime budgets.
           specs=()
           for spec in e2e/*.spec.ts; do
-            [[ "$spec" = e2e/visual-smoke.spec.ts ]] || specs+=("${spec#e2e/}")
+            [[ "$spec" = e2e/visual-smoke.spec.ts || "$spec" = e2e/navigation.spec.ts ]] || specs+=("${spec#e2e/}")
           done
-          bash ../scripts/browser-ci.sh "${specs[@]}" --grep-invert '@first-paint|Visual polish|Theme cohesion|long session|Firehose|Pachinko|Chronoscope|UI audit|@animation-perf|@scopes|@terrain|@regions|@netgraph-scale|Terminal|unavailable character readback|keeps a 4k-node / 7k-route first view responsive'
+          bash ../scripts/browser-ci.sh "${specs[@]}" --grep-invert '@first-paint|Visual polish|Theme cohesion|long session|UI audit|@animation-perf|@scopes|@terrain|@regions|@netgraph-scale|Terminal|unavailable character readback|keeps a 4k-node / 7k-route first view responsive'
       - name: Upload browser and integration evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -561,6 +507,8 @@ jobs:
             web/terrain-playwright-report/
             web/ux-audit-test-results/
             web/ux-audit-playwright-report/
+            web/views-playwright-report/
+            web/views-test-results/
             web/terminal-test-results/
             web/terminal-playwright-report/
           retention-days: ${{ github.event_name == 'pull_request' && 3 || 30 }}

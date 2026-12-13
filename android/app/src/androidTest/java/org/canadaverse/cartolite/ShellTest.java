@@ -49,25 +49,25 @@ public class ShellTest {
                 assertFalse(NavigationPolicy.viewPath(parser.getAttributeValue(ns, "data")).isEmpty());
                 intents++;
             }
-            assertEquals(3, intents);
+            assertEquals(2, intents);
         }
     }
 
-    @Test public void flightSurvivesNativeSettingsAndRecreation() throws Exception {
+    @Test public void terminalSurvivesNativeSettingsAndRecreation() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         context.getSharedPreferences("android", Context.MODE_PRIVATE).edit()
-                .putString("start_view", "fly-3d/").commit();
+                .putString("start_view", "terminal/").commit();
         try (ActivityScenario<FixtureActivity> scenario = ActivityScenario.launch(FixtureActivity.class)) {
             awaitPage(scenario);
             scenario.onActivity(activity -> {
                 WebView web = activity.findViewById(R.id.web_view);
-                assertEquals(NavigationPolicy.CANADA_URL + "fly-3d/", web.getUrl());
+                assertEquals(NavigationPolicy.CANADA_URL + "terminal/", web.getUrl());
                 activity.findViewById(R.id.app_button).performClick();
                 SettingsSheet sheet = activity.currentSettings();
                 assertNotNull(sheet);
                 assertTrue(sheet.isShowing());
                 assertTrue(((android.widget.Button) sheet.findViewById(R.id.start_view_choice))
-                        .getText().toString().contains(activity.getString(R.string.start_flight)));
+                        .getText().toString().contains(activity.getString(R.string.start_terminal)));
                 sheet.findViewById(R.id.awake_switch).performClick();
                 assertEquals(0, activity.getWindow().getAttributes().flags
                         & android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -77,7 +77,7 @@ public class ShellTest {
             scenario.recreate();
             awaitPage(scenario);
             scenario.onActivity(activity -> {
-                assertEquals(NavigationPolicy.CANADA_URL + "fly-3d/",
+                assertEquals(NavigationPolicy.CANADA_URL + "terminal/",
                         ((WebView) activity.findViewById(R.id.web_view)).getUrl());
                 assertFalse(activity.getSharedPreferences("android", Context.MODE_PRIVATE)
                         .getBoolean("keep_awake", true));
@@ -85,61 +85,82 @@ public class ShellTest {
         }
     }
 
-    @Test public void restoresPachinkoAsTheLastView() throws Exception {
+    @Test public void restoresNetgraphAsTheLastView() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         context.getSharedPreferences("android", Context.MODE_PRIVATE).edit()
-                .putString("start_view", "last").putString("last_view", "pachinko/").commit();
+                .putString("start_view", "last").putString("last_view", "netgraph/").commit();
         try (ActivityScenario<FixtureActivity> scenario = ActivityScenario.launch(FixtureActivity.class)) {
             awaitPage(scenario);
-            scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL + "pachinko/",
+            scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL + "netgraph/",
                     ((WebView) activity.findViewById(R.id.web_view)).getUrl()));
             scenario.recreate();
             awaitPage(scenario);
-            scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL + "pachinko/",
+            scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL + "netgraph/",
                     ((WebView) activity.findViewById(R.id.web_view)).getUrl()));
-            capture("pachinko-restored");
+            capture("netgraph-restored");
         }
     }
-    @Test public void restoresFirehoseAsTheLastView() throws Exception {
+
+    @Test public void retiredViewsMigrateToMapAndPreserveOtherSettings() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         context.getSharedPreferences("android", Context.MODE_PRIVATE).edit()
-                .putString("start_view", "last").putString("last_view", "firehose/").commit();
+                .putString("start_view", "fly-3d/").putString("last_view", "pachinko/")
+                .putBoolean("keep_awake", false).commit();
         try (ActivityScenario<FixtureActivity> scenario = ActivityScenario.launch(FixtureActivity.class)) {
             awaitPage(scenario);
-            scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL + "firehose/",
-                    ((WebView) activity.findViewById(R.id.web_view)).getUrl()));
+            scenario.onActivity(activity -> {
+                assertEquals(NavigationPolicy.CANADA_URL,
+                        ((WebView) activity.findViewById(R.id.web_view)).getUrl());
+                android.content.SharedPreferences prefs = activity.getSharedPreferences("android", Context.MODE_PRIVATE);
+                assertEquals("", prefs.getString("start_view", null));
+                assertEquals("", prefs.getString("last_view", null));
+                assertFalse(prefs.getBoolean("keep_awake", true));
+            });
             scenario.recreate();
             awaitPage(scenario);
-            scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL + "firehose/",
+            scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL,
                     ((WebView) activity.findViewById(R.id.web_view)).getUrl()));
-            capture("firehose-restored");
+            capture("map-restored");
         }
     }
-    @Test public void restoresChronoscopeAsTheLastView() throws Exception {
+
+    @Test public void retiredAppLinkOnlyCarriesTheSelectedNode() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
-        context.getSharedPreferences("android", Context.MODE_PRIVATE).edit()
-                .putString("start_view", "last").putString("last_view", "chronoscope/").commit();
-        try (ActivityScenario<FixtureActivity> scenario = ActivityScenario.launch(FixtureActivity.class)) {
+        Intent intent = new Intent(context, FixtureActivity.class).setAction(Intent.ACTION_VIEW)
+                .setData(Uri.parse(NavigationPolicy.CANADA_URL + "labs/?experiment=mesh-loom&node=visual-a"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try (ActivityScenario<FixtureActivity> scenario = ActivityScenario.launch(intent)) {
             awaitPage(scenario);
-            scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL + "chronoscope/",
+            scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL + "?node=visual-a",
                     ((WebView) activity.findViewById(R.id.web_view)).getUrl()));
-            scenario.recreate();
+            scenario.onActivity(activity -> {
+                // ActivityScenario tracks lifecycle changes using the launch intent.
+                // Keep that identity for teardown after testing the warm app link.
+                Intent launch = activity.getIntent();
+                try {
+                    activity.onNewIntent(new Intent(activity, FixtureActivity.class)
+                            .setAction(Intent.ACTION_VIEW)
+                            .setData(Uri.parse(NavigationPolicy.CANADA_URL + "firehose/?node=one&node=two")));
+                } finally {
+                    activity.setIntent(launch);
+                }
+            });
             awaitPage(scenario);
-            scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL + "chronoscope/",
+            scenario.onActivity(activity -> assertEquals(NavigationPolicy.CANADA_URL,
                     ((WebView) activity.findViewById(R.id.web_view)).getUrl()));
-            capture("chronoscope-restored");
         }
     }
+
     @Test public void opensTheChosenCanadaViewWithoutRewritingOtherPreferences() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         context.getSharedPreferences("android", Context.MODE_PRIVATE).edit()
-                .putString("start_view", "labs/").putString("last_view", "netgraph/")
+                .putString("start_view", "terminal/").putString("last_view", "netgraph/")
                 .putBoolean("fullscreen", false).putBoolean("keep_awake", false).commit();
         try (ActivityScenario<FixtureActivity> scenario = ActivityScenario.launch(FixtureActivity.class)) {
             awaitPage(scenario);
             scenario.onActivity(activity -> {
                 WebView web = activity.findViewById(R.id.web_view);
-                assertEquals(NavigationPolicy.CANADA_URL + "labs/", web.getUrl());
+                assertEquals(NavigationPolicy.CANADA_URL + "terminal/", web.getUrl());
                 assertFalse(activity.getSharedPreferences("android", Context.MODE_PRIVATE).getBoolean("fullscreen", true));
                 assertEquals(0, activity.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             });

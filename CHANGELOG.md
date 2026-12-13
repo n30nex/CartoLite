@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.28.0 · Three views
+
+- Open the current view in the dock to switch between Map, Netgraph and Terminal. The picker works with touch, arrow keys, Home, End and Escape. A selected public station travels with the link when available.
+- Ordinary 3D terrain, Topo, Buildings, Netgraph 3D, scopes, sound and Follow remain available. Switching views keeps supported preferences.
+- Labs, Chronoscope, Firehose, Pachinko and Fly 3D have been retired. Old bookmarks return to Map. The removed renderers, artwork and Three.js dependency are no longer bundled.
+- The Android 1.2.1 shell handles retired launch destinations and updates the launcher shortcuts. Android signing and distribution are separate from the web image.
+
+The public traffic API, route interpretation and checkpoint format stay unchanged. See the [roadmap](docs/roadmap.md) and [deployment guide](docs/deployment.md).
+
 ## 0.16.3 - Compact phone controls
 
 - Use one labelled phone dock with a view picker, Find, Layers/Display, Follow, 3D and Sound. Keep reset, view tools and graph zoom reachable in their menus.

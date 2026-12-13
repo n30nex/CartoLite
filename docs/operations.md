@@ -2,7 +2,7 @@
 
 ## v0.13.0 packet sound acceptance
 
-Build and test through GitHub Actions, then promote the exact tested image digest. Verify the [31-voice catalog](sound-voices.md), grouped Voice selector, descriptions and saved selection on Map, Netgraph and Labs. Native offline audio checks must pass for all 31 voices, including audible finite output, distinct signals, bounded peaks, oscillator completion and silent tails. Existing opt-in, volume, visible-hop timing and hidden-page muting checks still apply. After deployment, confirm the public selector and live sound activity, then retain the standard five-minute health, checkpoint and resource observation.
+Build and test through GitHub Actions, then promote the exact tested image digest. Verify the [31-voice catalog](sound-voices.md), grouped Voice selector, descriptions and saved selection on Map, Netgraph and Terminal. Native offline audio checks must pass for all 31 voices, including audible finite output, distinct signals, bounded peaks, oscillator completion and silent tails. Existing opt-in, volume, visible-hop timing and hidden-page muting checks still apply. After deployment, confirm the public selector and live sound activity, then retain the standard five-minute health, checkpoint and resource observation.
 
 ## v0.11.0 terrain and visual acceptance
 
@@ -12,7 +12,7 @@ On production, verify the exact released image/SHA and observe real elevation ti
 
 ## v0.10.7 recovery and navigation acceptance
 
-Verify the exact published version/SHA/digest and standard health, readiness, MQTT, checkpoint, queue, drops, privacy, and SSE gates. Check the map toolbar at laptop and narrow phone widths: navigation and controls must remain separate, and live status must stay readable. In Map and Netgraph, use Finder with Up/Down, Enter, and Escape; keyboard selection must preserve typing focus and Escape must return focus to Find. Simulate an initial state failure independently for Map, Netgraph, and Labs, then use Try again to reach a working view.
+Verify the exact published version/SHA/digest and standard health, readiness, MQTT, checkpoint, queue, drops, privacy, and SSE gates. Check the map toolbar at laptop and narrow phone widths: navigation and controls must remain separate, and live status must stay readable. In Map and Netgraph, use Finder with Up/Down, Enter, and Escape; keyboard selection must preserve typing focus and Escape must return focus to Find. Simulate an initial state failure independently for Map, Netgraph and Terminal, then use Try again to reach a working view.
 
 Run the existing full browser and load suites against the candidate image. Preserve the rollback image and checkpoint, recreate only CartoLite, and observe production for five minutes with zero restarts/drops or sustained resource regression. This release updates shared web assets; existing APKs receive them on page reload and need no native package replacement.
 
