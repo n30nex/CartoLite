@@ -54,6 +54,8 @@ export function updateRegions(map: MapLibreMap, enabled: boolean, _nodes: Iterab
 // No station or report is assigned by this visual lookup.
 const codes = 'xcm xph yam ybl ybr ycd yeg yfb yfc ygk yhz yka ykf ylk ylw yml ymm yow ypa yqa yqb yqf yqi yqk yql yqm yqq yqr yqt yqu yqy ysb yse ysj ytf yth ytr yts yul yvo yvp yvr ywg yws yxc yxe yxs yxt yxu yxx yxy yyb yyc yyg yyj yyq yyr yyt yyy yyz yzf yzv'.split(' ');
 function regionalTint(light: boolean): ExpressionSpecification {
-  return ['match',['get','tag'],...codes.flatMap(tag => [tag, scopeColor('#'+tag,light)]),
-    light?'#586273':'#b6c5d4'] as ExpressionSpecification;
+  const [first, ...others] = codes;
+  if (!first) throw new Error('Missing IATA catalogue');
+  return ['match',['get','tag'],first,scopeColor('#'+first,light),
+    ...others.flatMap(tag => [tag, scopeColor('#'+tag,light)]),light?'#586273':'#b6c5d4'] as ExpressionSpecification;
 }
