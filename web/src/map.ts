@@ -261,6 +261,7 @@ export class LiveMap {
   #freshnessTimer: number;
   private renderEpoch = 0;
   private renderingScheduled = false;
+  private afterFirstPaint?: () => void;
   private renderingSources = new Set<string>();
   #layersReady = false;
 
@@ -486,6 +487,7 @@ export class LiveMap {
 
     this.#updateFocusData();
     if (this.#selectedNodeID) this.#applyFocusState(false);
+    if (firstSnapshot) this.afterFirstPaint = () => this.#installRoleDetail();
     this.markRendering(firstSnapshot && !this.#clustersVisible ? [NODE_SOURCE_ID] : undefined);
   }
 
@@ -1976,7 +1978,9 @@ export class LiveMap {
       this.renderingSources.clear();
       this.renderingScheduled = false;
       this.container.dataset.renderState = 'idle';
-      this.#installRoleDetail();
+      const afterPaint = this.afterFirstPaint;
+      this.afterFirstPaint = undefined;
+      afterPaint?.();
     };
     window.requestAnimationFrame(settle);
   }
