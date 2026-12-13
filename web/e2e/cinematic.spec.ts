@@ -138,9 +138,16 @@ test('rapidly reopening Finder after selection keeps its input available', async
 test('the Android shell owns keep-awake instead of a second browser lock', async ({page}) => {
   await visualFixture(page);
   await page.addInitScript(()=>Object.defineProperty(navigator,'userAgent',{get:()=> 'Mozilla/5.0 CartoLiteAndroid/1.1.0'}));
-  for(const path of ['/','/netgraph/']) {
+  for(const path of ['/','/netgraph/','/terminal/']) {
     await page.goto(path);
-    await expect(page.locator(path==='/'?'#app':'#netgraph-app')).toHaveAttribute('data-screen-awake','native');
+    await expect(page.locator(path==='/netgraph/'?'#netgraph-app':'#app')).toHaveAttribute('data-screen-awake','native');
+    await expect(page.locator('html')).toHaveAttribute('data-native-app','true');
+    if(page.viewportSize()!.width<=900) {
+      const find=(await page.locator('#find-button').boundingBox())!;
+      expect(find.x + find.width).toBeLessThanOrEqual(page.viewportSize()!.width - 60);
+      const header=(await page.locator('#topbar').boundingBox())!;
+      expect(header.x + header.width).toBeLessThanOrEqual(find.x);
+    }
     if(path==='/' && page.viewportSize()!.width<=900) {
       const legend=await page.locator('#legend-toggle').boundingBox();
       expect(legend!.x+legend!.width).toBeLessThanOrEqual(page.viewportSize()!.width-64);
@@ -169,9 +176,11 @@ test('Netgraph Follow holds ten seconds, filters a selected node and waits hones
   await card.getByRole('button',{name:'Hold',exact:true}).click();
   await page.clock.fastForward(11000);
   await expect(card.locator('[data-state]')).toContainText('Held');
+  await expect(page.locator('#follow-button')).toHaveAttribute('data-control-state', 'held');
   await visualPacket(page,3,'Trace');
   await card.getByRole('button',{name:'Next',exact:true}).click();
   await expect(card.locator('[data-detail]')).toContainText('Trace');
+  await expect(page.locator('#follow-button')).toHaveAttribute('data-control-state', 'active');
   await page.screenshot({path:info.outputPath('netgraph-follow.png')});
   await card.getByRole('button',{name:'Inspect',exact:true}).click();
   await expect(page.locator('.node-inspector')).toBeVisible();

@@ -1,6 +1,6 @@
 # CartoLite Canada
 
-[What changed in 0.28.0](docs/releases/0.28.0.md) · Press **/** to find a node. Open the current view in the dock to switch views.
+[What changed in 0.29.0](docs/releases/0.29.0.md) · Open **Find** at the upper right or press **/** to search for a node. Switch views from the dock.
 
 **See and hear the Canadian MeshCore network in motion.**
 
@@ -8,7 +8,7 @@
 
 CartoLite turns the Canada MQTT feed into a compact live map, an interactive topology diagram and a customisable Terminal. Packets animate only when observed. Retained routes show confirmed links.
 
-![CartoLite map with scope controls](https://github.com/n30nex/CartoLite/releases/download/v0.28.0/scope-focus-1280.png)
+![CartoLite map with scope controls](https://github.com/n30nex/CartoLite/releases/download/v0.29.0/scope-focus-1280.png)
 
 *Current-release interface, captured in Actions with synthetic traffic. [More screenshots and verification](https://github.com/n30nex/CartoLite/releases/latest).*
 
@@ -23,11 +23,13 @@ CartoLite turns the Canada MQTT feed into a compact live map, an interactive top
 Open the current view button to switch destinations. Select a station first to carry it across views. Netgraph shows stations with confirmed connections. Use **3D** for terrain or to orbit the graph.
 
 <p>
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.28.0/picker-map.png" width="49%" alt="Current view picker on the map">
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.28.0/netgraph-inspected-traffic.png" width="49%" alt="Inspecting a station in Netgraph">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.29.0/find-map.png" width="49%" alt="Searching for a station on the map">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.29.0/netgraph-inspected-traffic.png" width="49%" alt="Inspecting a station in Netgraph">
 </p>
 
 ## Everyday controls
+
+The dock keeps **Follow**, **3D** and **Sound** within reach. Open a tip in Layers or Display for more detail. Press **Escape** to close the tip and keep editing.
 
 **Follow → Ignore** skips the selected nodes in every Follow area. Pick a node from the current activity, search by label or use **Ignore in Follow** on its card. **Allow** and **Clear list** undo the choice. This browser remembers the list for this site. Packets still animate and sound as usual.
 

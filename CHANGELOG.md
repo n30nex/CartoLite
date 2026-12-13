@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.29.0 · Compact controls
+
+- Find moves to the upper right on Map, Netgraph and Terminal. Press **/** to search, use the arrow keys to choose a node and press **Enter** to inspect it.
+- Follow, 3D and Sound have dedicated icons in the smaller dock. See when Follow is on hold, sound is muted or a control is unavailable.
+- Open tips inside Layers and Display for explanations. **Escape** closes a tip first and returns focus to its heading. Short confirmations replace routine notices, while errors and retry controls stay visible.
+- The Canada Android app loads these controls from the live site. No APK update is required.
+
+The public traffic API, route interpretation and checkpoint format stay unchanged. See the [roadmap](docs/roadmap.md) and [deployment guide](docs/deployment.md).
+
 ## 0.28.0 · Three views
 
 - Open the current view in the dock to switch between Map, Netgraph and Terminal. The picker works with touch, arrow keys, Home, End and Escape. A selected public station travels with the link when available.
