@@ -56,3 +56,9 @@ The ingestion queue has both its configured message-count limit and an 8 MiB
 budget for normalized message data plus conservative per-message overhead. Unused
 JSON fields are discarded before queueing. Rejected burst messages increment the
 existing dropped counter. This bounds queued input, not total process memory.
+
+## IATA display overlay
+
+Map offers an independent IATA overlay when Scopes is on. The [combined IATA boundary snapshot](https://meshcore.ca/assets/regions/iata-boundaries.geojson) retrieved 13 December 2026 has SHA-256 `452e5545efee8a448d8694d41e521302fa1cc8bf3fcb2be32f39820335801840`. The unchanged source contains 97 features for 62 codes. Preserve separate published and planning features even if the tag matches. Keep the 193-area legacy partition separate for existing tools. Neither the IATA shapes nor Beacon names assign any scope to a node.
+
+See the [source notice](https://meshcore.ca/assets/regions/NOTICE.txt) and [catalogue](https://meshcore.ca/assets/regions/iata-regions.json). Credit MeshCore Canada, [MeshMapper zone owners](https://meshmapper.net/), [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), [geoBoundaries](https://www.geoboundaries.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and Statistics Canada under the [Statistics Canada Open Licence](https://www.statcan.gc.ca/en/reference/licence). These data retain their respective licences.
