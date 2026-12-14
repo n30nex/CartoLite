@@ -40,6 +40,7 @@ void main(){
   vec3 c=texture(terminal_scene,clamp(p,vec2(0),vec2(1))).rgb;
   int k=ink(c);
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+   if(i==0&&j==0)continue; // Already classified at p.
    vec3 sampled=texture(terminal_scene,clamp(p+vec2(i,j)*stepSize/3.,vec2(0),vec2(1))).rgb;
    int sampleInk=ink(sampled);
    if(rank(sampleInk)>rank(k)){k=sampleInk;}
@@ -191,21 +192,27 @@ export function terminalGraphics(map: LibreMap, config: () => { columns: number;
         // No readPixels, preserved drawing buffer, or CPU geographic copy.
         g.bindFramebuffer(g.READ_FRAMEBUFFER,target); g.copyTexSubImage2D(g.TEXTURE_2D,0,0,0,0,0,w,h);
         g.disable(g.BLEND); g.disable(g.DEPTH_TEST); g.depthMask(false);g.disable(g.STENCIL_TEST); g.disable(g.SCISSOR_TEST); g.disable(g.CULL_FACE); g.disable(g.DITHER); g.colorMask(true,true,true,true);
-        g.bindVertexArray(vao); g.bindFramebuffer(g.FRAMEBUFFER,framebuffer);
-        g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D,textures[1]!);
-        if (columns !== options.columns || rows !== options.rows) {
-          columns=options.columns; rows=options.rows;
-          g.texImage2D(g.TEXTURE_2D,0,g.RGBA8,columns,rows,0,g.RGBA,g.UNSIGNED_BYTE,null);
-          g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,textures[1]!,0);
-          if (g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE) throw new Error('Terminal surface unavailable');
+        g.bindVertexArray(vao);
+        // Cel shading reads the captured scene directly. Its shader never
+        // samples the character grid, so skip the grid pass and its allocation.
+        const b=locations[1]!;
+        if (options.mode !== 3) {
+          g.bindFramebuffer(g.FRAMEBUFFER,framebuffer);
+          g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D,textures[1]!);
+          if (columns !== options.columns || rows !== options.rows) {
+            columns=options.columns; rows=options.rows;
+            g.texImage2D(g.TEXTURE_2D,0,g.RGBA8,columns,rows,0,g.RGBA,g.UNSIGNED_BYTE,null);
+            g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,textures[1]!,0);
+            if (g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE) throw new Error('Terminal surface unavailable');
+          }
+          g.viewport(0,0,columns,rows); g.useProgram(programs[0]!);
+          const a=locations[0]!;
+          g.uniform1i(a.dotRows!,4);g.uniform1i(a.terminal_scene!,0); g.uniform2f(a.grid!,columns,rows); g.uniform1i(a.ascii!,Number(options.mode===1)); g.drawArrays(g.TRIANGLES,0,3);
         }
-        g.viewport(0,0,columns,rows); g.useProgram(programs[0]!);
-        const a=locations[0]!, b=locations[1]!;
-        g.uniform1i(a.dotRows!,4);g.uniform1i(a.terminal_scene!,0); g.uniform2f(a.grid!,columns,rows); g.uniform1i(a.ascii!,Number(options.mode===1)); g.drawArrays(g.TRIANGLES,0,3);
         g.bindFramebuffer(g.FRAMEBUFFER,target); g.viewport(0,0,w,h); g.useProgram(programs[1]!);
         // GLSL samplers need a complete texture even on unexecuted branches.
         g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, textures[options.mode === 1 ? 2 : 0]!);
-        g.uniform1i(b.cells!,1); g.uniform1i(b.glyphs!,2); g.uniform2f(b.grid!,columns,rows); g.uniform2f(b.viewport!,w,h);
+        g.uniform1i(b.cells!,options.mode === 3 ? 0 : 1); g.uniform1i(b.glyphs!,2); g.uniform2f(b.grid!,columns,rows); g.uniform2f(b.viewport!,w,h);
         g.uniform1i(b.terminal_scene!,0);g.uniform1i(b.mode!,options.mode);g.uniform1f(b.brightness!,options.brightness);
         if (uploadedPalette !== options.colors) {
           g.uniform3fv(b['colors[0]']!, options.colors);
@@ -216,7 +223,7 @@ export function terminalGraphics(map: LibreMap, config: () => { columns: number;
           metrics.terminalRenderer = 'webgl2';
           map.once('idle', recapture);
         }
-        metrics.terminalGridCells=String(columns*rows);
+        metrics.terminalGridCells=String(options.mode === 3 ? 0 : columns*rows);
         metrics.terminalDrawing=String(options.mode);metrics.terminalBrightness=String(options.brightness);
         metrics.terminalSamples=String(Number(metrics.terminalSamples??0)+1);
         if (performance.now()-lastLabels>100) { frame(); lastLabels=performance.now(); }

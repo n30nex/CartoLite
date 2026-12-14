@@ -760,6 +760,9 @@ describe('render readiness under continuous traffic', () => {
     });
     try {
       view.container.dataset.snapshot = 'pending';
+      let pointsReady = false;
+      view.firstStationSource = () => 'node-clusters';
+      view.map.isSourceLoaded = (id: string) => id === 'node-clusters' ? pointsReady : sourceLoaded;
       view.markRendering(['regions']);
       expect(frames).toHaveLength(0);
       view.container.dataset.snapshot = 'ready';
@@ -768,6 +771,10 @@ describe('render readiness under continuous traffic', () => {
       frames.shift()!(0);
       expect(view.container.dataset.renderState).toBe('rendering');
       sourceLoaded = true;
+      frames.shift()!(6);
+      frames.shift()!(10);
+      expect(view.container.dataset.renderState).toBe('rendering');
+      pointsReady = true;
       frames.shift()!(16);
       view.markRendering();
       expect(frames).toHaveLength(1);

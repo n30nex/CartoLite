@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.32.0 · Three-view release review
+
+- Find and Follow show location and observer details to distinguish stations with the same name. The Ignore list keeps keyboard focus when another tab changes it.
+- Map waits for the visible station layer at startup, skips hidden cluster updates and keeps selected links in place when unrelated stations change.
+- Netgraph keeps inspectors stable during live traffic, bounds tooltips and avoids redundant hover and camera work.
+- Terminal reuses its packet grid, clears old highlights and shows full cluster counts. Colour controls flag invalid values and announce slider units.
+- Restoring a cached page resumes a single feed, even if visibility and page restoration events arrive together.
+- The Canada Android app loads the updated views from the live site. No APK update is required.
+
 ## 0.31.0 · Art and motion
 
 - The live counter tracks packets received during this visit. Particle arcs respond to new arrivals and settle when traffic stops. Replayed events stay out of the count.
