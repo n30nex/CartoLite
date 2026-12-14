@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CartoLite">
-  <rect width="64" height="64" rx="14" fill="#03070b"/>
-  <path d="M12 43 25 29l10 7 17-18" fill="none" stroke="#45dfc3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="12" cy="43" r="5" fill="#53a7e8"/>
-  <circle cx="25" cy="29" r="5" fill="#45c27f"/>
-  <circle cx="35" cy="36" r="5" fill="#ab76dc"/>
-  <circle cx="52" cy="18" r="5" fill="#f2bf4f"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#74ebda" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect width="32" height="32" fill="#08161f" rx="6" stroke="none"/><path d="m16 2 3.3 6.6 3.8-1.9-1.9 8.6 6.5-4.6-.9 4.1 3.1 1.4-6.7 6.2.7 3.3-7.9-1.6-7.9 1.6.7-3.3-6.7-6.2 3.1-1.4-.9-4.1 6.5 4.6-1.9-8.6 3.8 1.9Z"/><path d="M16 29V18m-5-3a5.6 5.6 0 0 0 1 6m9-6a5.6 5.6 0 0 1-1 6"/><circle fill="#ffd574" cx="16" cy="16" r="2.7" stroke="none"/></svg>
