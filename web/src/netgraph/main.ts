@@ -24,8 +24,8 @@ import { RouteSonifier, type SoundScene } from '../audio';
 import { buildNodeInspectorModel, createNodeInspectorContent, relativeTime, roleLabel, searchNodes } from '../nodeInspector';
 import { activityLabel, LiveStore } from '../state';
 import { wireNodeSearch } from '../nodeSearch';
-import { normalizePacketKind } from '../trafficVisuals';
-import type { NodeV2, PacketView, RouteV2 } from '../types';
+import { mountSignal } from '../liveSignal';
+import type { NodeV2, RouteV2 } from '../types';
 import { NetgraphRegionResolver } from './areas';
 import { type NetgraphWindow } from './layout';
 import { NetgraphRenderer } from './renderer';
@@ -39,8 +39,7 @@ const graphCanvas = required<HTMLCanvasElement>('graph-canvas');
 const packetCanvas = required<HTMLCanvasElement>('packet-canvas');
 const statusElement = required<HTMLElement>('status');
 const statusText = required<HTMLElement>('status-text');
-const trafficMeter = required<HTMLElement>('traffic-meter');
-const topbar = required<HTMLElement>('topbar');
+const signalBadge = mountSignal(app, stage);
 const findControl = required<HTMLElement>('find-control');
 const findButton = required<HTMLButtonElement>('find-button');
 const findPanel = required<HTMLElement>('find-panel');
@@ -75,8 +74,6 @@ const emptyWindow = required<HTMLButtonElement>('empty-window');
 const fatal = required<HTMLElement>('fatal');
 
 let soundPulseTimer: number | undefined;
-let trafficTimer: number | undefined;
-let recentTraffic: number[] = [];
 let scheduledNotes = 0;
 
 const settings = loadSettings();
@@ -118,7 +115,7 @@ async function start(): Promise<void> {
     if (disposed) return;
     disposed = true;
     if (minuteTimer !== undefined) window.clearInterval(minuteTimer);
-    if (trafficTimer !== undefined) window.clearTimeout(trafficTimer);
+    signalBadge.destroy();
     if (soundPulseTimer !== undefined) window.clearTimeout(soundPulseTimer);
     feed?.stop(); store?.destroy(); sonifier?.destroy(); renderer?.destroy(); areaResolver?.destroy();
     releaseScreenAwake();
@@ -374,7 +371,7 @@ async function start(): Promise<void> {
         graph.addPacket(packet);
         const noteCount = routeSonifier.play(packet);
         if (noteCount > 0) pulseSound(noteCount);
-        pulseTraffic(packet);
+        signalBadge.receive(packet.payloadType);
         director.offer(packet);
       },
       onStatus(event) {
@@ -564,23 +561,6 @@ function renderTooltip(node: NodeV2 | null, point?: { x: number; y: number }): v
   tooltip.style.left = `${clamp(point.x, 8, stage.clientWidth - 180)}px`;
   tooltip.style.top = `${clamp(point.y, 60, stage.clientHeight - 8)}px`;
   tooltip.hidden = false;
-}
-
-function pulseTraffic(packet: PacketView): void {
-  const now = performance.now();
-  recentTraffic = recentTraffic.filter((timestamp) => now - timestamp < 3_000);
-  recentTraffic.push(now);
-  const level = recentTraffic.length >= 16 ? 5 : recentTraffic.length >= 10 ? 4 : recentTraffic.length >= 6 ? 3 : recentTraffic.length >= 3 ? 2 : 1;
-  trafficMeter.dataset.level = String(level);
-  app.dataset.trafficKind = normalizePacketKind(packet.payloadType).toLowerCase();
-  topbar.classList.add('traffic-pulse');
-  if (trafficTimer !== undefined) window.clearTimeout(trafficTimer);
-  trafficTimer = window.setTimeout(() => {
-    recentTraffic = [];
-    trafficMeter.dataset.level = '0';
-    topbar.classList.remove('traffic-pulse');
-    trafficTimer = undefined;
-  }, 2_400);
 }
 
 function pulseSound(notes: number): void {
