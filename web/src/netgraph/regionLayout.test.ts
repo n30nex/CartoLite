@@ -87,3 +87,12 @@ it('keeps unresolved coordinate positions usable with saved spacing and restrict
   expect(arranged.areas).toEqual([]);
   expect(regionComponents(arranged, routes, new Set(['WEST'])).size).toBe(0);
 });
+
+it('preserves a newer device filter when another open view saves only spacing or route visibility', () => {
+  const tab = normalizeRegionLayout({ regions: ['WEST'] });
+  expect(saveRegionLayout(normalizeRegionLayout({ regions: ['EAST'] }))).toBe(true);
+  tab.spacing = 2.5; tab.routes = false;
+  expect(saveRegionLayout(tab, false)).toBe(true);
+  expect(loadRegionLayout()).toMatchObject({ regions: ['EAST'], spacing: 2.5, routes: false });
+  expect(tab.regions).toEqual(['WEST']);
+});
