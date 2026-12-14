@@ -7,6 +7,7 @@ import {
   applyClusterHighlightFilter,
   applyClusterVisibility,
   applyHeatmapFocus,
+  compactHeat,
   applyNodeFocus,
   applyNeighborRingVisibility,
   applyRouteHoverFilter,
@@ -797,4 +798,12 @@ it('reserves a digit-aware cluster badge and concentric interaction rings', () =
     const ring = clusterRadius(padding);
     for (const index of [2, 4, 6, 8, 10]) expect(ring[index]).toBe(Number(badge[index]) + padding);
   }
+});
+
+it('keeps density fields at High and switches to weighted points on dense automatic maps', () => {
+  expect(compactHeat(0, 'auto')).toBe(false);
+  expect(compactHeat(1999, 'auto')).toBe(false);
+  expect(compactHeat(2000, 'auto')).toBe(true);
+  expect(compactHeat(4000, 'high')).toBe(false);
+  expect(compactHeat(100, 'economy')).toBe(true);
 });
