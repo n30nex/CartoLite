@@ -1,6 +1,6 @@
 # CartoLite Canada
 
-[What changed in 0.31.0](docs/releases/0.31.0.md) · Follow live packets from one station to the next with directional trails, relay ripples and a counter for this visit.
+[What changed in 0.32.0](docs/releases/0.32.0.md) · Distinguish stations with matching names, keep your place during live updates and resume a cached view with one connection.
 
 **See and hear the Canadian MeshCore network in motion.**
 
@@ -8,7 +8,7 @@
 
 CartoLite turns the Canada MQTT feed into a compact live map, an interactive topology diagram and a customisable Terminal. Packets animate only when observed. Retained routes show confirmed links.
 
-![CartoLite map with scope controls](https://github.com/n30nex/CartoLite/releases/download/v0.31.0/scope-focus-1280.png)
+![CartoLite map with scope controls](https://github.com/n30nex/CartoLite/releases/download/v0.32.0/scope-focus-1280.png)
 
 *Screenshots use synthetic traffic. [More screenshots and verification](https://github.com/n30nex/CartoLite/releases/latest).*
 
@@ -23,8 +23,8 @@ CartoLite turns the Canada MQTT feed into a compact live map, an interactive top
 Open the current view button to switch destinations. Select a station first to carry it across views. Netgraph shows stations with confirmed connections. Use **3D** for terrain or to orbit the graph.
 
 <p>
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.31.0/find-map.png" width="49%" alt="Searching for a station on the map">
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.31.0/netgraph-inspected-traffic.png" width="49%" alt="Inspecting a station in Netgraph">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/find-map.png" width="49%" alt="Searching for a station on the map">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/netgraph-inspected-traffic.png" width="49%" alt="Inspecting a station in Netgraph">
 </p>
 
 ## Read live activity
@@ -32,8 +32,8 @@ Open the current view button to switch destinations. Select a station first to c
 The counter at the top left tracks packets received during this visit. The arcs light up on new traffic. On Map and Netgraph, a glint follows the packet, a ripple marks each relay and a ring marks arrival. Retained links stay still. Choose **Calm** or **Minimal** under **Display** for fewer effects.
 
 <p>
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.31.0/live-signal.png" width="49%" alt="Live packet counter and signal arcs">
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.31.0/signal-views.png" width="49%" alt="View picker with aurora artwork">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/live-signal.png" width="49%" alt="Live packet counter and signal arcs">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/signal-views.png" width="49%" alt="View picker with aurora artwork">
 </p>
 
 ## Preview your settings
@@ -41,12 +41,12 @@ The counter at the top left tracks packets received during this visit. The arcs 
 Compare the map styles and layers, then fine-tune lines, glow and trails in the route sample. The previews are silent. In Netgraph the top-down view follows your region spacing and placement. In Terminal the sample combines your colours, fonts and characters.
 
 <p>
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.31.0/layer-picker.png" width="49%" alt="Map layer illustrations and style swatches">
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.31.0/route-picker.png" width="49%" alt="Route presets and line preview">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/layer-picker.png" width="49%" alt="Map layer illustrations and style swatches">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/route-picker.png" width="49%" alt="Route presets and line preview">
 </p>
 <p>
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.31.0/graph-picker.png" width="49%" alt="Top-down preview of Netgraph regions and links">
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.31.0/terminal-swatches.png" width="49%" alt="Terminal palette swatches and sample scene">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/graph-picker.png" width="49%" alt="Top-down preview of Netgraph regions and links">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/terminal-swatches.png" width="49%" alt="Terminal palette swatches and sample scene">
 </p>
 
 ## Everyday controls

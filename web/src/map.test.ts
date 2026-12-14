@@ -7,6 +7,7 @@ import {
   applyClusterHighlightFilter,
   applyClusterVisibility,
   applyHeatmapFocus,
+  compactHeat,
   applyNodeFocus,
   applyNeighborRingVisibility,
   applyRouteHoverFilter,
@@ -751,15 +752,17 @@ describe('render readiness under continuous traffic', () => {
     const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => { frames.push(callback); return frames.length; });
     const view = Object.create(LiveMap.prototype);
     let sourceLoaded = false;
-    const afterFirstPaint = vi.fn();
     Object.assign(view, {
-      afterFirstPaint,
       container: document.createElement('div'), renderEpoch: 0, renderingScheduled: false,
       renderingSources: new Set<string>(), routesVisible: false,
       map: { getSource: () => ({}), isSourceLoaded: () => sourceLoaded },
     });
     try {
       view.container.dataset.snapshot = 'pending';
+      let pointsReady = false;
+      const firstSource = vi.fn(() => 'node-clusters');
+      view.firstStationSource = firstSource;
+      view.map.isSourceLoaded = (id: string) => id === 'node-clusters' ? pointsReady : sourceLoaded;
       view.markRendering(['regions']);
       expect(frames).toHaveLength(0);
       view.container.dataset.snapshot = 'ready';
@@ -768,17 +771,22 @@ describe('render readiness under continuous traffic', () => {
       frames.shift()!(0);
       expect(view.container.dataset.renderState).toBe('rendering');
       sourceLoaded = true;
+      frames.shift()!(6);
+      frames.shift()!(10);
+      expect(view.container.dataset.renderState).toBe('rendering');
+      pointsReady = true;
       frames.shift()!(16);
       view.markRendering();
       expect(frames).toHaveLength(1);
       frames.shift()!(32);
       expect(view.container.dataset.renderState).toBe('idle');
       expect(view.renderingScheduled).toBe(false);
-      expect(afterFirstPaint).toHaveBeenCalledOnce();
+      expect(view.firstStationSource).toBeUndefined();
+      const calls = firstSource.mock.calls.length;
       view.markRendering();
       frames.shift()!(48);
       frames.shift()!(64);
-      expect(afterFirstPaint).toHaveBeenCalledOnce();
+      expect(firstSource).toHaveBeenCalledTimes(calls);
     } finally { request.mockRestore(); }
   });
 });
@@ -790,4 +798,12 @@ it('reserves a digit-aware cluster badge and concentric interaction rings', () =
     const ring = clusterRadius(padding);
     for (const index of [2, 4, 6, 8, 10]) expect(ring[index]).toBe(Number(badge[index]) + padding);
   }
+});
+
+it('keeps density fields at High and switches to weighted points on dense automatic maps', () => {
+  expect(compactHeat(0, 'auto')).toBe(false);
+  expect(compactHeat(1999, 'auto')).toBe(false);
+  expect(compactHeat(2000, 'auto')).toBe(true);
+  expect(compactHeat(4000, 'high')).toBe(false);
+  expect(compactHeat(100, 'economy')).toBe(true);
 });
