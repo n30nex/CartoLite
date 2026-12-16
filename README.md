@@ -1,12 +1,14 @@
 # CartoLite Canada
 
-[What changed in 0.32.1](docs/releases/0.32.1.md) · More accurate packet paths, smoother first paint and cleaner recovery across Map, Netgraph and Terminal.
+[What changed in 0.33.0](docs/releases/0.33.0.md) · Explore repeater links, bearings and site records from the station card.
 
 **See and hear the Canadian MeshCore network in motion.**
 
 [Open the live map](https://carto.canadaverse.org/) · [Android app](https://canadaverse.org/cartolite/) · [Latest release](https://github.com/n30nex/CartoLite/releases/latest) · [Host your own mesh](https://github.com/n30nex/CartoLite-Server)
 
 CartoLite turns the Canada MQTT feed into a compact live map, an interactive topology diagram and a customisable Terminal. Packets animate only when observed. Retained routes show confirmed links.
+
+[Repeater details](docs/repeater-inspector.md) lets you search neighbours, compare distances and inspect links. Beacon and available MeshMapper records add radio and site information.
 
 ![CartoLite map with scope controls](https://github.com/n30nex/CartoLite/releases/download/v0.32.0/scope-focus-1280.png)
 

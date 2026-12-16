@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/n30nex/cartolite/backend/internal/engine"
+	"github.com/n30nex/cartolite/backend/internal/repeater"
 )
 
 // Docker copies web/dist into this directory before the Go build.
@@ -25,6 +26,8 @@ import (
 var embeddedStatic embed.FS
 
 type Server struct {
+	directory engine.Directory
+	lookups   chan struct{}
 	engine    *engine.Engine
 	hub       *Hub
 	mqttReady func() bool
@@ -50,6 +53,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /readyz", s.ready)
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("GET /api/scopes", s.scopes)
+	mux.HandleFunc("GET /api/repeaters/{id}", s.repeaterInfo)
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("/", s.frontend)
 	return securityHeaders(mux)
@@ -83,6 +87,48 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = s.engine.WriteStateJSON(w)
+}
+
+// SetBeacon is called only at startup. No provider settings are sent to the UI.
+func (s *Server) SetBeacon(origin string) {
+	if client := repeater.New(origin); client != nil {
+		s.directory = client
+		s.lookups = make(chan struct{}, 12)
+	}
+}
+
+var repeaterID = regexp.MustCompile(`^n-[0-9a-f]{24}$`)
+
+func (s *Server) repeaterInfo(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	id := r.PathValue("id")
+	if !sameOrigin(r) || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		http.Error(w, "origin not allowed", http.StatusForbidden)
+		return
+	}
+	if !repeaterID.MatchString(id) || r.URL.RawQuery != "" || r.Method != http.MethodGet {
+		http.NotFound(w, r)
+		return
+	}
+	if s.lookups != nil {
+		select {
+		case s.lookups <- struct{}{}:
+			defer func() { <-s.lookups }()
+		default:
+			w.Header().Set("Retry-After", "10")
+			http.Error(w, "busy", http.StatusServiceUnavailable)
+			return
+		}
+	}
+	data, ok := s.engine.RepeaterInfo(r.Context(), id, s.directory)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	controller := http.NewResponseController(w)
+	_ = controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	defer controller.SetWriteDeadline(time.Time{})
+	writeJSON(w, http.StatusOK, data)
 }
 
 func (s *Server) scopes(w http.ResponseWriter, _ *http.Request) {

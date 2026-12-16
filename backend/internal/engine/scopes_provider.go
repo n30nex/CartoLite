@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/n30nex/cartolite/backend/internal/repeater"
 	"github.com/n30nex/cartolite/backend/internal/scopes"
 )
 
@@ -57,6 +58,9 @@ type providerSource struct {
 	Next    int64  `json:"next"`
 	Checked int64  `json:"checked,omitempty"`
 	Status  string `json:"status,omitempty"`
+
+	// Site metadata is intentionally memory-only, unlike the quota and cooldown.
+	sitesFetchedAt int64
 }
 type providerState struct {
 	Credential string           `json:"credential"`
@@ -69,6 +73,7 @@ type scopeProvider struct {
 	key    string
 	state  providerState
 	client *http.Client
+	sites  map[string]cachedProviderSite
 }
 type providerResult struct {
 	status    int
@@ -77,12 +82,14 @@ type providerResult struct {
 	sources   []providerSource
 	catalogue scopes.Catalogue
 	reports   []scopes.Report
+	sites     map[string]*repeater.Site
 	failed    bool
 }
 
 func (e *Engine) initScopeProvider(key string) {
 	key = strings.TrimSpace(key)
 	if key == "" || len(key) > 256 || strings.ContainsAny(key, "\r\n\x00") {
+		e.scopeProvider = nil
 		e.scopes.ClearProvider("", time.Now().UnixMilli())
 		e.scopes.Provider = nil
 		return
@@ -164,6 +171,11 @@ func (p *scopeProvider) run(ctx context.Context, e *Engine) {
 			}
 			source := &p.state.Sources[index]
 			if source.Kind == "scopes" && !e.scopes.HasCatalogue(source.Region) {
+				source.ETag = ""
+			}
+			// After a restart or before expiry, get the body at the next normal
+			// opportunity. A 304 alone cannot populate the private site cache.
+			if source.Kind == "repeaters" && !source.canValidateSites(now) {
 				source.ETag = ""
 			}
 			copy := *source
@@ -255,7 +267,8 @@ func (p *scopeProvider) fetch(ctx context.Context, source providerSource) provid
 	case "scopes":
 		result.catalogue, valid = decodeProviderCatalogue(source.Region, body, time.Now().UnixMilli())
 	case "repeaters":
-		result.reports, valid = decodeProviderReports(body, time.Now().UnixMilli())
+		result.sites = make(map[string]*repeater.Site)
+		result.reports, valid = decodeProviderRows(body, time.Now().UnixMilli(), result.sites)
 	}
 	result.failed = !valid
 	return result
@@ -263,6 +276,11 @@ func (p *scopeProvider) fetch(ctx context.Context, source providerSource) provid
 
 func (p *scopeProvider) clearEvidence(e *Engine, region string, now int64) {
 	e.scopes.ClearProvider(region, now)
+	for key, cached := range p.sites {
+		if region == "" || cached.sourceRegion == region || cached.site.IATA == region {
+			delete(p.sites, key)
+		}
+	}
 	for i := range p.state.Sources {
 		source := &p.state.Sources[i]
 		// Repeater exports may contain a whole group. Any cleared region can be
@@ -271,6 +289,7 @@ func (p *scopeProvider) clearEvidence(e *Engine, region string, now int64) {
 		if region == "" || source.Region == region || source.Kind == "repeaters" {
 			source.ETag = ""
 			source.Checked = 0
+			source.sitesFetchedAt = 0
 		}
 	}
 }
@@ -352,6 +371,8 @@ func (p *scopeProvider) apply(e *Engine, task providerSource, result providerRes
 					}
 				}
 				e.scopes.PutReports(accepted, now)
+				p.replaceSites(e, task, result.sites, allowed, now)
+				p.state.Sources[index].sitesFetchedAt = now
 				status = "ready"
 			}
 		}
@@ -432,6 +453,7 @@ func decodeProviderCatalogue(region string, body []byte, now int64) (scopes.Cata
 }
 
 type providerRepeater struct {
+	providerSiteFields
 	Key           string          `json:"hex_id"`
 	Region        string          `json:"iata"`
 	Scopes        json.RawMessage `json:"scopes"`
@@ -483,6 +505,10 @@ func decodeProviderEntries(raw json.RawMessage) ([]providerScopeEntry, bool) {
 }
 
 func decodeProviderReports(body []byte, now int64) ([]scopes.Report, bool) {
+	return decodeProviderRows(body, now, nil)
+}
+
+func decodeProviderRows(body []byte, now int64, sites map[string]*repeater.Site) ([]scopes.Report, bool) {
 	// Stream bounded rows before allocating their slices. A short JSON array of
 	// millions of empty objects must not expand past the container's RAM limit.
 	decoder := json.NewDecoder(bytes.NewReader(body))
@@ -507,12 +533,19 @@ func decodeProviderReports(body []byte, now int64) ([]scopes.Report, bool) {
 		if decoder.Decode(&row) != nil {
 			return nil, false
 		}
-		entries, valid := decodeProviderEntries(row.Scopes)
-		if !valid {
-			continue
-		}
 		key := strings.ToUpper(row.Key)
 		if !scopes.FullKey(key) || !validCheckpointRegion(row.Region) {
+			continue
+		}
+		entries, valid := decodeProviderEntries(row.Scopes)
+		if sites != nil {
+			if _, duplicate := sites[key]; duplicate {
+				sites[key] = nil
+			} else {
+				sites[key] = row.site(now, entries)
+			}
+		}
+		if !valid {
 			continue
 		}
 		for _, source := range []string{"meshmapper-reported", "meshmapper-uploaded"} {
