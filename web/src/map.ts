@@ -2529,6 +2529,8 @@ export class LiveMap {
       mobile,
       onClose: () => this.#clearNodeSelection(),
       onSelectNeighbor: (nodeID) => this.selectNodeByID(nodeID, true),
+      nodes: this.#nodesByID,
+      linkWindow: routeWindowLabel(this.#routeWindow, this.map.getZoom()),
       onProfile: (id) => this.#inspectProfile(id),
     });
     if (this.#scopeSettings.enabled) {

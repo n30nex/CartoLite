@@ -78,6 +78,11 @@ func run() error {
 		state.Wait()
 		return err
 	}
+	beacon, configured := os.LookupEnv("BEACON_ORIGIN")
+	if !configured {
+		beacon = "https://live.meshcore.ca"
+	}
+	api.SetBeacon(beacon)
 	server := newHTTPServer(ctx, cfg.HTTPAddr, api.Handler())
 	errors := make(chan error, 1)
 	go func() {

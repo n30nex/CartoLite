@@ -8,6 +8,8 @@
 
 CartoLite turns the Canada MQTT feed into a compact live map, an interactive topology diagram and a customisable Terminal. Packets animate only when observed. Retained routes show confirmed links.
 
+[Repeater details](docs/repeater-inspector.md) lets you search neighbours, compare distances and inspect links. Beacon and available MeshMapper records add radio and site information.
+
 ![CartoLite map with scope controls](https://github.com/n30nex/CartoLite/releases/download/v0.32.0/scope-focus-1280.png)
 
 *Screenshots use synthetic traffic. [More screenshots and verification](https://github.com/n30nex/CartoLite/releases/latest).*
