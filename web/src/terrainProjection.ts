@@ -39,7 +39,7 @@ export class TerrainProjector {
 
   #rawProject(coordinates: [number, number]): SurfacePoint {
     const point = this.map.project(coordinates);
-    return this.#cameraDepth && !Number.isFinite(point.x + point.y) ? { ...outsideCamera } : point;
+    return Number.isFinite(point.x + point.y) ? point : outsideCamera;
   }
 
   setCameraClip(depth?: (coordinates: [number, number]) => number): void { this.#cameraDepth = depth; this.reset(); }
@@ -55,11 +55,13 @@ export class TerrainProjector {
   }
 
   #rawEndpoint(endpoint: EndpointV2): SurfacePoint {
-    if (!this.enabled()) return this.#rawProject([endpoint.lng, endpoint.lat]);
     const key = `${endpoint.lng}:${endpoint.lat}`;
     const cached = this.#points.get(key);
     if (cached) return cached;
     const point: SurfacePoint = this.#rawProject([endpoint.lng, endpoint.lat]);
+    if (this.#points.size >= 1024) this.#points.delete(this.#points.keys().next().value!);
+    this.#points.set(key, point);
+    if (!this.enabled() || point.visible === false) return point;
     const step = 360 * 8 / (512 * 2 ** (this.map.getZoom?.() ?? 0));
     const eastSign = endpoint.lng + step > 180 ? -1 : 1;
     const latitudeStep = step * Math.cos(endpoint.lat * radians);
@@ -71,8 +73,6 @@ export class TerrainProjector {
       point.ground = ground;
       point.scale = Math.max(0.55, Math.min(1.45, Math.hypot(ground[0], ground[1])));
     }
-    if (this.#points.size >= 1024) this.#points.delete(this.#points.keys().next().value!);
-    this.#points.set(key, point);
     return point;
   }
 
@@ -179,24 +179,34 @@ function interpolatePoint(from: SurfacePoint, to: SurfacePoint, t: number): Surf
     scale: (from.scale ?? 1) + ((to.scale ?? 1) - (from.scale ?? 1)) * t };
 }
 
+export function visibleSample(point: SurfacePoint): boolean {
+  return point.visible !== false && Number.isFinite(point.x) && Number.isFinite(point.y);
+}
+
 export function surfacePathPoint(points: readonly SurfacePoint[], progress: number): SurfacePoint {
-  if (points.length === 0) return outsideCamera;
+  if (!points.length || !Number.isFinite(progress)) return outsideCamera;
   progress = Math.max(0, Math.min(1, progress));
-  if (points.length === 1) return points[0]!.progress === undefined || Math.abs(progress - points[0]!.progress!) < 1e-6 ? points[0]! : outsideCamera;
+  if (points.length === 1) {
+    const only = points[0]!;
+    return visibleSample(only) && (only.progress === undefined || Math.abs(progress - only.progress) < 1e-6) ? only : outsideCamera;
+  }
   if (progress < fraction(points, 0) || progress > fraction(points, points.length - 1)) return outsideCamera;
   let index = 0;
-  while (index < points.length - 2 && fraction(points, index + 1) <= progress) index += 1;
+  // At a date-line seam two distinct projected points share the same time.
+  // Choose the departing side, but never interpolate through a clipped interval.
+  while (index < points.length - 1 && fraction(points, index + 1) <= progress) index += 1;
   const from = points[index]!;
+  if (!visibleSample(from)) return outsideCamera;
+  if (fraction(points, index) === progress || index === points.length - 1) return from;
   const to = points[index + 1]!;
-  if (to.breakBefore && progress < fraction(points, index + 1)) return outsideCamera;
+  if (to.breakBefore || !visibleSample(to)) return outsideCamera;
   const t = (progress - fraction(points, index)) / Math.max(0.000001, fraction(points, index + 1) - fraction(points, index));
   return interpolatePoint(from, to, t);
 }
 
-export function surfaceTrail(points: readonly SurfacePoint[], progress: number, maxLength: number): SurfacePoint[] {
+export function surfaceTrail(points: readonly SurfacePoint[], progress: number, maxLength: number, head = surfacePathPoint(points, progress)): SurfacePoint[] {
   progress = Math.max(0, Math.min(1, progress));
-  const head = surfacePathPoint(points, progress);
-  if(head.visible===false)return [];
+  if (!visibleSample(head)) return [];
   const trail = [head];
   let remaining = maxLength;
   let start = points.length - 1;
@@ -204,13 +214,19 @@ export function surfaceTrail(points: readonly SurfacePoint[], progress: number, 
   for (let index = start; index >= 0 && remaining > 0; index -= 1) {
     const next = points[index]!;
     const previous = trail[trail.length - 1]!;
+    if (!visibleSample(next)) break;
+    if (previous === next) continue;
     if (previous.breakBefore) {
       if (Number.isFinite(maxLength)) break;
       trail.push(next);
       continue;
     }
     const distance = Math.hypot(next.x - previous.x, next.y - previous.y);
-    if (distance < 0.001) { previous.breakBefore ||= next.breakBefore; continue; }
+    if (distance < 0.001) {
+      // Projected vertices are cached and shared by animation and sound.
+      if (next.breakBefore) trail[trail.length - 1] = { ...previous, breakBefore: true };
+      continue;
+    }
     trail.push(distance > remaining ? interpolatePoint(previous, next, remaining / distance) : next);
     remaining -= distance;
   }
@@ -224,10 +240,13 @@ export function surfaceTrail(points: readonly SurfacePoint[], progress: number, 
 
 export function traceSurfacePath(context: CanvasRenderingContext2D, points: readonly SurfacePoint[]): void {
   context.beginPath();
-  points.forEach((point, index) => {
-    if (index === 0 || point.breakBefore) context.moveTo(point.x, point.y);
+  let start = true;
+  for (const point of points) {
+    if (!visibleSample(point)) { start = true; continue; }
+    if (start || point.breakBefore) context.moveTo(point.x, point.y);
     else context.lineTo(point.x, point.y);
-  });
+    start = false;
+  }
 }
 
 export function surfaceArc(context: CanvasRenderingContext2D, point: SurfacePoint, radius: number): void {

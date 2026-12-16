@@ -5,6 +5,7 @@ import { visualFixture, visualPacket } from './visualFixtures';
 const views = [
   { path: '/', app: '#app', renderer: '#packet-canvas' },
   { path: '/netgraph/', app: '#netgraph-app', renderer: '#netgraph-stage' },
+  { path: '/terminal/', app: '#app', renderer: '#packet-canvas' },
 ];
 
 async function androidFixture(page: Page): Promise<void> {
@@ -28,8 +29,9 @@ for (const view of views) {
     await androidFixture(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(view.path);
-    if (view.path === '/') await expect(page.locator('#map')).toHaveAttribute('data-render-state', 'idle');
-    else await expect(page.locator(view.app)).toHaveAttribute('data-loading', 'false');
+    if (view.path === '/netgraph/') await expect(page.locator(view.app)).toHaveAttribute('data-loading', 'false');
+    else await expect(page.locator('#map')).toHaveAttribute('data-render-state', 'idle', { timeout: 10_000 });
+    if (view.path === '/terminal/') await expect(page.locator('#terminal-packets')).toBeAttached();
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'full');
     await expect(page.locator('html')).toHaveAttribute('data-effects', 'spectacle');
     await expect(page.locator(view.renderer)).toHaveAttribute('data-motion-mode', 'animated');
