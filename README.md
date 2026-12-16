@@ -1,6 +1,6 @@
 # CartoLite Canada
 
-[What changed in 0.32.1](docs/releases/0.32.1.md) · More accurate packet paths, smoother first paint and cleaner recovery across Map, Netgraph and Terminal.
+[What changed in 0.33.0](docs/releases/0.33.0.md) · Explore repeater links, bearings and site records from the station card.
 
 **See and hear the Canadian MeshCore network in motion.**
 
