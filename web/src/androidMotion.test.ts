@@ -32,4 +32,22 @@ describe('Android display defaults', () => {
       expect(loadDisplayPreferences({ getItem: () => JSON.stringify(saved) })).toMatchObject(saved);
     }
   });
+
+  it('uses the shell motion default on Terminal while honouring its separate saved choices', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 CartoLiteAndroid/1.2.1' });
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    document.documentElement.setAttribute('data-terminal', 'true');
+    try {
+      vi.resetModules();
+      const { DISPLAY_STORAGE_KEY, loadDisplayPreferences, prefersReducedMotion } = await import('./displayPreferences');
+      expect(DISPLAY_STORAGE_KEY).toBe('cartolite:terminal-display:v1');
+      expect(prefersReducedMotion()).toBe(false);
+      for (const motion of ['full', 'system', 'reduced']) {
+        const saved = { motion, effects: 'calm', quality: 'economy' };
+        expect(loadDisplayPreferences({ getItem: key => key === DISPLAY_STORAGE_KEY ? JSON.stringify(saved) : null })).toMatchObject(saved);
+      }
+    } finally {
+      document.documentElement.removeAttribute('data-terminal');
+    }
+  });
 });

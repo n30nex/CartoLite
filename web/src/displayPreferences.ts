@@ -37,7 +37,7 @@ export const ROUTE_PRESETS = {
 // The existing Android shell identifies itself before loading any view.
 // This changes a default only; saved Full/System/Reduced choices still win.
 const defaultMotion = typeof navigator !== 'undefined' && /CartoLiteAndroid\//.test(navigator.userAgent) ? 'full' : 'system';
-export const DEFAULT_DISPLAY: DisplayPreferences = { effects: 'spectacle', detail: TERMINAL_PAGE ? 'complete' : 'auto', quality: TERMINAL_PAGE ? 'high' : 'auto', motion: TERMINAL_PAGE ? 'system' : defaultMotion, textSize: 'standard', basemap: 'dark', theme: 'map', palette: 'aurora', preset: TERMINAL_PAGE ? 'neon' : 'crisp', ...(TERMINAL_PAGE ? ROUTE_PRESETS.neon : ROUTE_PRESETS.crisp) };
+export const DEFAULT_DISPLAY: DisplayPreferences = { effects: 'spectacle', detail: TERMINAL_PAGE ? 'complete' : 'auto', quality: TERMINAL_PAGE ? 'high' : 'auto', motion: defaultMotion, textSize: 'standard', basemap: 'dark', theme: 'map', palette: 'aurora', preset: TERMINAL_PAGE ? 'neon' : 'crisp', ...(TERMINAL_PAGE ? ROUTE_PRESETS.neon : ROUTE_PRESETS.crisp) };
 
 const LIGHT_KINDS = { Advert: '#006957', Trace: '#855000', Text: '#a21b58', ACK: '#075b98', Control: '#6740a0', Other: '#445760' };
 const LIGHT_COLORS: Record<string, string> = {

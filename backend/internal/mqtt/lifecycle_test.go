@@ -30,6 +30,22 @@ func (t *lifecycleToken) Done() <-chan struct{} {
 }
 func (t *lifecycleToken) Error() error { return nil }
 
+type fixtureAck struct {
+	*lifecycleToken
+	results map[string]byte
+}
+
+func (a fixtureAck) Result() map[string]byte { return a.results }
+
+func TestSubscriptionGrant(t *testing.T) {
+	for _, qos := range []byte{0, 1, 2, 128, 255} {
+		ack := fixtureAck{newLifecycleToken(), map[string]byte{"topic": qos}}
+		if granted(ack, "topic") != (qos <= 2) || granted(ack, "absent") {
+			t.Fatal("an invalid or denied SUBACK must not indicate a healthy feed")
+		}
+	}
+}
+
 type lifecycleBroker struct {
 	paho.Client
 	open          atomic.Bool

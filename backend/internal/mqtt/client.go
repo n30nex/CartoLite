@@ -147,7 +147,7 @@ func (c *Client) subscribe(ctx context.Context, client paho.Client) {
 			c.mu.Unlock()
 			return
 		}
-		if complete && token.Error() == nil {
+		if complete && granted(token, c.cfg.Topic) {
 			c.subscribed.Store(true)
 			c.setFeed(true)
 			c.mu.Unlock()
@@ -162,6 +162,18 @@ func (c *Client) subscribe(ctx context.Context, client paho.Client) {
 		case <-time.After(5 * time.Second):
 		}
 	}
+}
+
+// SUBACK can deny an individual topic without a transport error.
+func granted(token paho.Token, topic string) bool {
+	if token.Error() != nil {
+		return false
+	}
+	if ack, ok := token.(interface{ Result() map[string]byte }); ok {
+		qos, present := ack.Result()[topic]
+		return present && qos <= 2
+	}
+	return true
 }
 
 func (c *Client) stop() {
@@ -199,13 +211,19 @@ func waitToken(ctx context.Context, token paho.Token, timeout time.Duration) boo
 }
 
 func (c *Client) onMessage(_ paho.Client, incoming paho.Message) {
-	message, err := Normalize(incoming.Topic(), incoming.Payload(), time.Now())
+	receivedAt := time.Now()
+	topic, err := ParseTopic(incoming.Topic())
 	if err != nil {
 		c.malformed.Add(1)
 		return
 	}
-	if _, allowed := c.cfg.Regions[message.Topic.Region]; !allowed {
+	if _, allowed := c.cfg.Regions[topic.Region]; !allowed {
 		c.denied.Add(1)
+		return
+	}
+	message, err := normalizeBody(topic, incoming.Payload(), receivedAt)
+	if err != nil {
+		c.malformed.Add(1)
 		return
 	}
 	if c.handle != nil {
