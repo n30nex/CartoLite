@@ -1,6 +1,6 @@
 # CartoLite Canada
 
-[What changed in 0.32.0](docs/releases/0.32.0.md) · Distinguish stations with matching names, keep your place during live updates and resume a cached view with one connection.
+[What changed in 0.32.1](docs/releases/0.32.1.md) · More accurate packet paths, smoother first paint and cleaner recovery across Map, Netgraph and Terminal.
 
 **See and hear the Canadian MeshCore network in motion.**
 

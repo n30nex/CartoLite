@@ -1,6 +1,6 @@
 # Traffic and motion audit · Canada
 
-16 December 2026 · Review baseline 0.32.0 (`5f391c30`) · Proposed patch
+16 December 2026 · Review baseline 0.32.0 (`5f391c30`) · Patch 0.32.1
 
 ## What a viewer should see
 
