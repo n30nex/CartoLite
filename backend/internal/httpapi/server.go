@@ -27,6 +27,7 @@ var embeddedStatic embed.FS
 
 type Server struct {
 	directory engine.Directory
+	mapper    engine.SiteDirectory
 	lookups   chan struct{}
 	engine    *engine.Engine
 	hub       *Hub
@@ -93,7 +94,19 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) SetBeacon(origin string) {
 	if client := repeater.New(origin); client != nil {
 		s.directory = client
-		s.lookups = make(chan struct{}, 12)
+		if s.lookups == nil {
+			s.lookups = make(chan struct{}, 12)
+		}
+	}
+}
+
+// SetMeshMapper shares the lookup limit with Beacon, even in direct-only mode.
+func (s *Server) SetMeshMapper(client *repeater.MeshMapper) {
+	if client != nil {
+		s.mapper = client
+		if s.lookups == nil {
+			s.lookups = make(chan struct{}, 12)
+		}
 	}
 }
 
@@ -120,7 +133,7 @@ func (s *Server) repeaterInfo(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	data, ok := s.engine.RepeaterInfo(r.Context(), id, s.directory)
+	data, ok := s.engine.RepeaterInfo(r.Context(), id, s.directory, s.mapper)
 	if !ok {
 		http.NotFound(w, r)
 		return

@@ -1,6 +1,6 @@
 {
   "name": "cartolite-web",
-  "version": "0.33.0",
+  "version": "0.34.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -17,7 +17,7 @@
     "@types/geojson": "7946.0.16",
     "jsdom": "25.0.1",
     "typescript": "5.9.3",
-    "vite": "8.3.5",
+    "vite": "8.4.4",
     "vitest": "4.1.12"
   },
   "engines": {

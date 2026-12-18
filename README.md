@@ -1,6 +1,6 @@
 # CartoLite Canada
 
-[What changed in 0.33.0](docs/releases/0.33.0.md) · Explore repeater links, bearings and site records from the station card.
+[What changed in 0.34.0](docs/releases/0.34.0.md) · [Connect MeshMapper directly](#direct-meshmapper-setup) with a regional key.
 
 **See and hear the Canadian MeshCore network in motion.**
 
@@ -8,7 +8,7 @@
 
 CartoLite turns the Canada MQTT feed into a compact live map, an interactive topology diagram and a customisable Terminal. Packets animate only when observed. Retained routes show confirmed links.
 
-[Repeater details](docs/repeater-inspector.md) lets you search neighbours, compare distances and inspect links. Beacon and available MeshMapper records add radio and site information.
+[Repeater details](docs/repeater-inspector.md) lets you search neighbours, compare distances and inspect links. Connect MeshMapper, Beacon or both for optional radio and site records.
 
 ![CartoLite map with scope controls](https://github.com/n30nex/CartoLite/releases/download/v0.32.0/scope-focus-1280.png)
 
@@ -75,6 +75,33 @@ For another local or national mesh, use **[CartoLite Server](https://github.com/
 This repository powers the Canadian instance. Its published image is `ghcr.io/n30nex/cartolite` for `linux/amd64`. Follow the [Canada deployment guide](docs/deployment.md) to configure the existing edge/origin setup, MQTT subscription, exact image digest and persistent data volume. No build tools are needed on the server.
 
 CartoLite is an **MQTT client, not a broker**. A reachable MeshCore broker and its subscription details are required; installing CartoLite does not open an MQTT listener on port 1883. Operator logs are available with `docker compose logs --tail=100 cartolite` from the installation directory.
+
+## Direct MeshMapper setup
+
+CartoLite can show a repeater’s radio, antenna, power, site height, reported scopes and measured mobile distances **without Beacon**. MQTT still supplies the map and links.
+
+1. Ask your [MeshMapper regional or group admin](https://wiki.meshmapper.net/api-keys/) for an **integration key** with Repeaters access and the matching region or group subdomain. Publishing observer data alone does not grant read access.
+2. Use the [0.34.0 Compose file](https://github.com/n30nex/CartoLite/releases/download/v0.34.0/compose.yml). On upgrade, keep your existing `.env`, volume and custom settings. Pin `CARTOLITE_IMAGE` to the image digest from the release manifest. If you maintain your own Compose file, pass both new variables through to the service.
+3. Edit the private `.env` beside `compose.yml`. For a site at `abc.meshmapper.net`, use `abc`. Replace both example values. A blank `BEACON_ORIGIN` disables Beacon.
+
+```dotenv
+MESHMAPPER_REGION=abc
+MESHMAPPER_API_KEY=replace_with_your_integration_key
+BEACON_ORIGIN=
+```
+
+4. Apply the settings from the Compose directory.
+
+```sh
+chmod 600 .env
+docker compose pull
+docker compose up -d --force-recreate cartolite
+docker compose ps
+```
+
+5. Open a matching repeater and choose **Repeater details** → **Radio & site**. Look for **MeshMapper · Direct**. If the lookup fails, check `docker compose logs --tail=50 cartolite` and confirm the region and permissions with the key issuer. Never post your key or resolved Compose configuration.
+
+Leave both MeshMapper fields empty to disable direct reads. Canada defaults to Beacon when `BEACON_ORIGIN` is omitted. A key **without** a region retains Canada’s scheduled catalogue mode. Choosing a region switches off that importer and clears its previous provider evidence while preserving MQTT observations. See [lookup limits and troubleshooting](docs/repeater-inspector.md#operator-settings).
 
 ## Repeater scopes
 
