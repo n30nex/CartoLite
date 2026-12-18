@@ -6,9 +6,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/n30nex/cartolite/backend/internal/repeater"
 )
 
 type Config struct {
+	MeshMapper    *repeater.MeshMapper
 	HTTPAddr      string
 	Checkpoint    string
 	MQTTEnabled   bool
@@ -34,7 +37,6 @@ func Load(version, gitSHA string) (Config, error) {
 		MQTTClientID:  strings.TrimSpace(os.Getenv("MQTT_CLIENT_ID")),
 		MQTTUsername:  strings.TrimSpace(os.Getenv("MQTT_USERNAME")),
 		MQTTPassword:  strings.TrimSpace(os.Getenv("MQTT_PASSWORD")),
-		MeshMapperKey: strings.TrimSpace(os.Getenv("MESHMAPPER_API_KEY")),
 		QueueSize:     envInt("MQTT_INGEST_QUEUE_SIZE", 4096),
 		Version:       cleanBuildValue(version, "dev"),
 		GitSHA:        cleanBuildValue(gitSHA, "unknown"),
@@ -44,6 +46,17 @@ func Load(version, gitSHA string) (Config, error) {
 		return Config{}, err
 	}
 	c.Regions = regions
+	region := strings.TrimSpace(os.Getenv("MESHMAPPER_REGION"))
+	key := strings.TrimSpace(os.Getenv("MESHMAPPER_API_KEY"))
+	// A regional credential must never start country-wide discovery.
+	if region == "" {
+		c.MeshMapperKey = key
+	} else {
+		c.MeshMapper, err = repeater.NewMeshMapper(region, key)
+		if err != nil {
+			return Config{}, err
+		}
+	}
 	if c.MQTTClientID == "" {
 		c.MQTTClientID, err = defaultClientID()
 		if err != nil {

@@ -82,6 +82,7 @@ func run() error {
 	if !configured {
 		beacon = "https://live.meshcore.ca"
 	}
+	api.SetMeshMapper(cfg.MeshMapper)
 	api.SetBeacon(beacon)
 	server := newHTTPServer(ctx, cfg.HTTPAddr, api.Handler())
 	errors := make(chan error, 1)

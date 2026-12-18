@@ -11,6 +11,10 @@ Published images receive the browser-visible CARTO vector project key at build t
 
 An owner-approved no-Actions release follows the separate [manual Pi release exception](manual-release.md). Native ARM64 build stages cross-compile the final binary from BuildKit's `TARGETOS` and `TARGETARCH`; the published image remains `linux/amd64` and must execute successfully on both the Pi's emulated validation path and the native x86_64 pre-production host.
 
+## Optional regional repeater details
+
+For [direct MeshMapper setup](../README.md#direct-meshmapper-setup), use the updated Compose file and add `MESHMAPPER_REGION` and `MESHMAPPER_API_KEY` to the private `.env`. `BEACON_ORIGIN` operates independently. See [lookup settings](repeater-inspector.md).
+
 ## Candidate checks
 
 Actions builds and scans one Linux image per revision. Six isolated browser suites load that same image, verify the image ID and revision, and start separate synthetic brokers. The startup suite measures a cold renderer before the functional checks. Only the graphics driver’s shader cache can persist between its later control and palette checks. Browser profiles and responses are fresh. The main-branch publisher verifies the image again after all browser and Android checks pass. Release tags promote the attested digest.
