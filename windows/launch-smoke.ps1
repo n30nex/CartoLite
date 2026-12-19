@@ -15,7 +15,7 @@ function Find-Control([string]$Id) {
     do {
         $windows = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $byProcess)
         foreach ($window in $windows) {
-            $element = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $match)
+            $element = $window.FindFirst([Windows.Automation.TreeScope]::Children, $match)
             if ($element -and $element.Current.IsEnabled -and -not $element.Current.IsOffscreen) { return $element }
         }
         Start-Sleep -Milliseconds 100
@@ -63,8 +63,11 @@ try {
     $start = [Diagnostics.ProcessStartInfo]::new($app.FullName)
     $start.WorkingDirectory = $app.DirectoryName
     $start.UseShellExecute = $false
+    $start.Environment['CARTOLITE_SMOKE_TRACE'] = '1'
+    $start.RedirectStandardError = $true
     $start.Environment['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = '--disable-background-networking --no-proxy-server --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"'
     $process = [Diagnostics.Process]::Start($start)
+    $trace = $process.StandardError.ReadToEndAsync()
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $stage = 'initial'
     $served = $false
@@ -138,7 +141,7 @@ try {
         }
         Start-Sleep -Milliseconds 100
     }
-    if (-not $loaded) { throw "WebView2 navigation timed out in $stage (GET / served: $served, title: '$($process.MainWindowTitle)')." }
+    if (-not $loaded) { throw "WebView2 navigation timed out in $stage (responding: $($process.Responding), CPU: $($process.CPU), GET / served: $served, title: '$($process.MainWindowTitle)')." }
     if (-not $process.CloseMainWindow() -or -not $process.WaitForExit(15000) -or $process.ExitCode -ne 0) {
         throw 'CartoLite did not close cleanly.'
     }
@@ -164,6 +167,7 @@ try {
             $process.Kill($true)
             [void]$process.WaitForExit(5000)
         }
+        if ($trace.Wait(2000)) { Write-Host $trace.Result }
         $process.Dispose()
     }
 }

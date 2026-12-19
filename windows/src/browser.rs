@@ -336,6 +336,7 @@ impl Browser {
                         }
                         return Ok(());
                     }
+                    crate::trace("navigation started");
                     starting.set(State::Loading(id));
                     notify(generation, Event::Loading);
                     Ok(())
@@ -350,6 +351,7 @@ impl Browser {
                     if state.get() != State::Loading(id) {
                         return Ok(());
                     }
+                    crate::trace("navigation completed");
                     let mut ok = BOOL::default();
                     let mut status = 0;
                     args.IsSuccess(&mut ok)?;
@@ -362,6 +364,7 @@ impl Browser {
                             notify(generation, Event::Back(can_go_back(&core)));
                         }
                     } else {
+                        crate::trace("navigation failed");
                         state.set(State::Failed);
                         let reason = if status >= 400 {
                             format!("HTTP {status}. ")

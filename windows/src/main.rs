@@ -55,6 +55,13 @@ thread_local! {
     static EVENTS: RefCell<VecDeque<(usize,Event)>> = const { RefCell::new(VecDeque::new()) };
 }
 
+fn trace(step: &str) {
+    // Diagnostics contain event names only, never server addresses or page content.
+    if std::env::var_os("CARTOLITE_SMOKE_TRACE").is_some() {
+        eprintln!("Desktop: {step}");
+    }
+}
+
 fn notify(generation: usize, event: Event) {
     let hwnd = ROOT.get();
     if hwnd.is_null() {
@@ -155,6 +162,7 @@ impl Session {
         if let Some(web) = &self.web {
             web.show(false);
         }
+        trace("loading");
         let title = format!("Connecting to {} · CartoLite", self.server().name);
         SetWindowTextW(self.hwnd, wide(&title).as_ptr());
         notice(
@@ -171,6 +179,7 @@ impl Session {
     }
 
     unsafe fn connect(&mut self) {
+        trace("connect");
         self.generation += 1;
         self.web = None;
         let server = self.server().clone();
@@ -211,6 +220,7 @@ impl Session {
         KillTimer(self.hwnd, self.timer);
         self.ready = false;
         EnableWindow(GetDlgItem(self.hwnd, BACK), 0);
+        trace("unavailable");
         let title = format!("Can’t reach {}", self.server().name);
         SetWindowTextW(self.hwnd, wide(&format!("{title} · CartoLite")).as_ptr());
         let runtime = reason.starts_with("WebView2");
@@ -378,6 +388,7 @@ impl Session {
             }
             Event::Loading => self.loading(),
             Event::Ready => {
+                trace("ready");
                 KillTimer(self.hwnd, self.timer);
                 self.ready = true;
                 SetWindowTextW(
@@ -423,7 +434,10 @@ impl Session {
                     }
                 }
             }
-            Event::Command(id) => self.command(id),
+            Event::Command(id) => {
+                trace("command");
+                self.command(id);
+            }
             Event::Shortcut(vk) => match vk as u16 {
                 VK_L => self.command(SERVERS),
                 VK_R | VK_F5 => self.command(RELOAD),
@@ -470,7 +484,12 @@ unsafe fn is_minimized(hwnd: HWND) -> bool {
 
 unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, w: usize, l: isize) -> isize {
     match msg {
-        WM_COMMAND => notify(0, Event::Command((w & 0xffff) as i32)),
+        WM_COMMAND if w >> 16 == 0 && l != 0 => {
+            let id = (w & 0xffff) as i32;
+            if (SERVERS..=RUNTIME).contains(&id) && GetDlgItem(hwnd, id) == l as HWND {
+                notify(0, Event::Command(id));
+            }
+        }
         WM_SIZE | WM_MOVE => notify(0, Event::Layout),
         WM_CLOSE => notify(0, Event::Close),
         WM_DESTROY => PostQuitMessage(0),
@@ -480,6 +499,7 @@ unsafe extern "system" fn window_proc(hwnd: HWND, msg: u32, w: usize, l: isize) 
             return 1;
         }
         WM_TIMER if w >= FIRST_TIMEOUT => {
+            trace("timer");
             KillTimer(hwnd, w);
             notify(0, Event::Timeout(w));
         }
