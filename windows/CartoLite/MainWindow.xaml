@@ -41,7 +41,7 @@
         <TextBlock x:Name="Detail" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}" Margin="0,8,0,20"/>
         <ProgressBar x:Name="Progress" Height="3" Width="240" IsIndeterminate="True" Foreground="{StaticResource Mint}" Background="{StaticResource Panel}" BorderThickness="0"/>
         <StackPanel x:Name="Recovery" Visibility="Collapsed" Orientation="Horizontal" HorizontalAlignment="Center">
-          <Button Style="{StaticResource Primary}" Content="_Retry" Click="Reload"/>
+          <Button AutomationProperties.AutomationId="Retry" Style="{StaticResource Primary}" Content="_Retry" Click="Reload"/>
           <Button Margin="8,0,0,0" Content="_Choose server" Click="Choose"/>
           <Button x:Name="Runtime" Margin="8,0,0,0" Content="Get _WebView2" Click="DownloadRuntime"/>
         </StackPanel>

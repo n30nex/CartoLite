@@ -5,9 +5,9 @@ using System.Text;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Windows.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -31,7 +31,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/CartoLite.ico"));
+        Icon = BitmapFrame.Create(new Uri("pack://application:,,,/CartoLite.ico"));
         Width = Math.Min(settings.Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(settings.Height, SystemParameters.WorkArea.Height);
         if (settings.Maximized) WindowState = WindowState.Maximized;
@@ -50,7 +50,7 @@ public partial class MainWindow : Window
 
     private void Persist()
     {
-        if (RestoreBounds.Width > 0 && RestoreBounds.Height > 0)
+        if (beforeFocus == null && RestoreBounds.Width > 0 && RestoreBounds.Height > 0)
         {
             settings.Width = RestoreBounds.Width;
             settings.Height = RestoreBounds.Height;
@@ -184,11 +184,16 @@ public partial class MainWindow : Window
         web.NavigationCompleted += (_, e) =>
         {
             if (view != surface || navigation != e.NavigationId) return;
+            var completed = e.NavigationId;
             deadline.Stop();
             if (!e.IsSuccess || e.HttpStatusCode >= 400)
             {
                 string reason = e.HttpStatusCode >= 400 ? $"HTTP {e.HttpStatusCode}. " : "";
-                DispatchFor(view, () => Fail("Can’t reach " + server.Name, reason + "Check your connection and server address, then retry."));
+                DispatchFor(view, () =>
+                {
+                    if (completed == navigation)
+                        Fail("Can’t reach " + server.Name, reason + "Check your connection and server address, then retry.");
+                });
                 return;
             }
             ready = true;
@@ -265,6 +270,7 @@ public partial class MainWindow : Window
     {
         if (beforeFocus == null)
         {
+            Persist();
             beforeFocus = WindowState;
             WindowState = WindowState.Normal;
             WindowStyle = WindowStyle.None;

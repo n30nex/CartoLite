@@ -6,6 +6,31 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Launch checks require a disposable GitHub Actions runner.' }
 
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+
+function Find-Control([string]$Id) {
+    $match = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, $Id)
+    $until = [DateTime]::UtcNow.AddSeconds(10)
+    $byProcess = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$process.Id)
+    do {
+        $windows = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $byProcess)
+        foreach ($window in $windows) {
+            $element = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $match)
+            if ($element -and $element.Current.IsEnabled -and -not $element.Current.IsOffscreen) { return $element }
+        }
+        Start-Sleep -Milliseconds 100
+    } while ([DateTime]::UtcNow -lt $until)
+    throw "Missing desktop control: $Id"
+}
+
+function Invoke-Button([string]$Id) {
+    (Find-Control $Id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+
+function Set-Entry([string]$Id, [string]$Text) {
+    (Find-Control $Id).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
+}
+
 $app = Get-Item -LiteralPath $Exe
 $profileDir = if (Test-Path -LiteralPath (Join-Path $app.DirectoryName 'portable.flag')) {
     Join-Path $app.DirectoryName 'Data'
@@ -41,12 +66,34 @@ try {
     $start.Environment['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = '--disable-background-networking --no-proxy-server --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"'
     $process = [Diagnostics.Process]::Start($start)
     $clock = [Diagnostics.Stopwatch]::StartNew()
+    $stage = 'initial'
     $served = $false
     $loaded = $false
-    while ($clock.Elapsed.TotalSeconds -lt 60) {
+    while ($clock.Elapsed.TotalSeconds -lt 100) {
         $process.Refresh()
         if ($process.HasExited) { throw "CartoLite stopped during startup ($($process.ExitCode))." }
-        if ($served -and $process.MainWindowTitle -ceq 'Fixture · CartoLite') {
+        if ($served -and $stage -eq 'initial' -and $process.MainWindowTitle -ceq 'Fixture · CartoLite') {
+            # Add a second server on a different port through the actual packaged dialog.
+            $other = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+            $other.Start()
+            $listener.Stop()
+            $listener = $other
+            foreach ($client in $clients) { $client.Dispose() }
+            $clients.Clear()
+            $second = "http://127.0.0.1:$($listener.LocalEndpoint.Port)"
+            Invoke-Button 'Servers'
+            Invoke-Button 'AddServer'
+            Set-Entry 'ServerName' 'Second mesh'
+            Set-Entry 'Address' $second
+            $stage = 'offline'
+            $served = $false
+            Invoke-Button 'SaveServer'
+        } elseif ($served -and $stage -eq 'offline' -and $process.MainWindowTitle -like '*Second mesh · CartoLite') {
+            if ($process.MainWindowTitle -ceq 'Second mesh · CartoLite') { throw 'Unexpected success on HTTP 503.' }
+            $stage = 'retry'
+            $served = $false
+            Invoke-Button 'Retry'
+        } elseif ($served -and $stage -eq 'retry' -and $process.MainWindowTitle -ceq 'Second mesh · CartoLite') {
             $loaded = $true
             break
         }
@@ -69,7 +116,8 @@ try {
                 $body = ''
             }
             $crlf = [Environment]::NewLine
-            $response = "HTTP/1.1 200 OK$($crlf)Content-Type: text/html$($crlf)Connection: close$($crlf)Content-Length: $($body.Length)$crlf$crlf$body"
+            $status = if ($stage -eq 'offline') { '503 Service Unavailable' } else { '200 OK' }
+            $response = "HTTP/1.1 $status$($crlf)Content-Type: text/html$($crlf)Connection: close$($crlf)Content-Length: $($body.Length)$crlf$crlf$body"
             $bytes = [Text.Encoding]::ASCII.GetBytes($response)
             $stream.Write($bytes, 0, $bytes.Length)
             $reader.Dispose()
@@ -78,17 +126,17 @@ try {
         }
         Start-Sleep -Milliseconds 100
     }
-    if (-not $loaded) { throw "WebView2 navigation timed out (GET / served: $served, title: '$($process.MainWindowTitle)')." }
+    if (-not $loaded) { throw "WebView2 navigation timed out in $stage (GET / served: $served, title: '$($process.MainWindowTitle)')." }
     if (-not $process.CloseMainWindow() -or -not $process.WaitForExit(15000) -or $process.ExitCode -ne 0) {
         throw 'CartoLite did not close cleanly.'
     }
 
     $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
-    if ($saved.PSObject.Properties.Name -contains 'FixtureSeed' -or $saved.Current -cne $origin -or
-        $saved.Servers.Count -ne 1 -or $saved.Servers[0].Name -cne 'Fixture' -or $saved.Servers[0].Origin -cne $origin) {
+    if ($saved.PSObject.Properties.Name -contains 'FixtureSeed' -or $saved.Current -cne $second -or
+        $saved.Servers.Count -ne 2 -or $saved.Servers[1].Origin -cne $second -or $saved.Servers[1].Name -cne 'Second mesh' -or $saved.Servers[0].Name -cne 'Fixture' -or $saved.Servers[0].Origin -cne $origin) {
         throw 'CartoLite did not persist the selected Worldwide server.'
     }
-    Write-Host 'Verified local WebView2 navigation, window title, normal shutdown and saved server.'
+    Write-Host 'Verified WebView2 navigation, add and switch servers, HTTP 503 recovery, clean exit and persistence.'
 } finally {
     $listener.Stop()
     foreach ($client in $clients) { $client.Dispose() }
