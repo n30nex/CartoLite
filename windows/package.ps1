@@ -1,4 +1,4 @@
-# Run in pwsh after a clean, self-contained win-x64 publish.
+# Package one native x64 binary on the disposable Windows Actions runner.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
@@ -8,6 +8,9 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if (-not $IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+    throw 'Build Windows packages on GitHub-hosted Windows runners.'
+}
 
 $compiler = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
 if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
@@ -15,53 +18,48 @@ if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
 }
 
 $publish = (Get-Item -LiteralPath $PublishDir).FullName
-$icon = Join-Path $PSScriptRoot 'CartoLite\CartoLite.ico'
-$license = Join-Path $PSScriptRoot '..\LICENSE'
-$readme = Join-Path $PSScriptRoot 'README.md'
-$required = 'CartoLite.exe', 'CartoLite.dll', 'CartoLite.runtimeconfig.json', 'coreclr.dll', 'Microsoft.Web.WebView2.Wpf.dll'
-foreach ($file in $required) {
-    if ((Get-Item -LiteralPath (Join-Path $publish $file)).Length -eq 0) {
-        throw "Empty application file: $file"
-    }
+$files = @(Get-ChildItem -LiteralPath $publish -Force)
+if ($files.Count -ne 1 -or $files[0].PSIsContainer -or $files[0].Name -cne 'CartoLite.exe' -or $files[0].Length -eq 0) {
+    throw 'Expected a publish directory containing only CartoLite.exe.'
 }
-foreach ($file in $icon, $license, $readme) {
-    if ((Get-Item -LiteralPath $file).Length -eq 0) {
-        throw "Empty package input: $file"
-    }
-}
-if (-not (Get-ChildItem -LiteralPath $publish -File -Recurse -Filter 'WebView2Loader.dll')) {
-    throw 'Missing WebView2 native loader.'
-}
-
 $destination = (New-Item -ItemType Directory -Path $OutputDir -Force).FullName
 $base = Join-Path $destination "CartoLite-Windows-$Version-x64"
 $setup = "$base-Setup.exe"
-$zip = "$base-Portable.zip"
-if ((Test-Path -LiteralPath $setup) -or (Test-Path -LiteralPath $zip)) {
+$portable = "$base-Portable.exe"
+if ((Test-Path -LiteralPath $setup) -or (Test-Path -LiteralPath $portable)) {
     throw 'Choose a clean output directory for this version.'
 }
 
-# Use one fresh staging folder on the ephemeral runner. Keep the original
-# publish untouched and never distribute an existing app profile.
+# The 1.0.0 ZIP and installer used the same publish tree. Generate the
+# upgrade allowlist from that immutable release without extracting or running it.
 $stage = [IO.Directory]::CreateTempSubdirectory('CartoLite-').FullName
-foreach ($file in Get-ChildItem -LiteralPath $publish -File -Force -Recurse) {
-    $relative = [IO.Path]::GetRelativePath($publish, $file.FullName)
-    if ($relative -match '^(Data|.*\.WebView2)\\' -or $file.Name -match '^(portable\.flag|settings\.json|\.env.*)$') {
-        throw "Unexpected local state in publish directory: $relative"
-    }
-    if ($file.Extension -eq '.pdb') { continue }
-    $target = Join-Path $stage $relative
-    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
-    [IO.File]::Copy($file.FullName, $target)
+$zip = Join-Path $stage 'legacy.zip'
+$legacy = Join-Path $stage 'legacy.iss'
+Invoke-WebRequest -Uri 'https://github.com/n30nex/CartoLite/releases/download/windows-v1.0.0/CartoLite-Windows-1.0.0-x64-Portable.zip' -OutFile $zip -MaximumRetryCount 2
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne '40214e50e4c58de8ea2c5c6fd070e712d0a0ca106fe4d7008aa16f6b935150c8') {
+    throw 'The Windows 1.0.0 legacy package checksum did not match.'
 }
-Copy-Item -LiteralPath $license, $readme -Destination $stage
 
-& $compiler '/Qp' "/DProductVersion=$Version" "/DPublishDir=$stage" "/O$destination" (Join-Path $PSScriptRoot 'CartoLite.iss')
+$archive = [IO.Compression.ZipFile]::OpenRead($zip)
+try {
+    $cleanup = foreach ($entry in $archive.Entries) {
+        $path = $entry.FullName.Replace('/', '\')
+        if ($path -in 'CartoLite.exe', 'LICENSE', 'README.md', 'portable.flag') { continue }
+        if ($path -notmatch '^[A-Za-z0-9_+.\- ]+(\\[A-Za-z0-9_+.\- ]+)*$' -or $path.Contains('..')) {
+            throw "Unexpected legacy package path: $path"
+        }
+        $stream = $entry.Open()
+        try {
+            $hash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash
+        } finally { $stream.Dispose() }
+        "    RemoveLegacyFile('$path', '$hash');"
+    }
+    [IO.File]::WriteAllLines($legacy, [string[]]$cleanup)
+} finally { $archive.Dispose() }
+
+& $compiler '/Qp' "/DProductVersion=$Version" "/DPublishDir=$publish" "/DLegacyCleanup=$legacy" "/O$destination" (Join-Path $PSScriptRoot 'CartoLite.iss')
 if ($LASTEXITCODE -ne 0 -or (Get-Item -LiteralPath $setup).Length -eq 0) {
     throw "Inno Setup failed with exit code $LASTEXITCODE."
 }
-
-# The installed app uses LocalAppData. Only the ZIP requests portable mode.
-[IO.File]::WriteAllText((Join-Path $stage 'portable.flag'), '')
-[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
-Get-Item -LiteralPath $setup, $zip
+[IO.File]::Copy($files[0].FullName, $portable)
+Get-Item -LiteralPath $setup, $portable

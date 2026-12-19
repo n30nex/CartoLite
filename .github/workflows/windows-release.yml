@@ -39,7 +39,7 @@ jobs:
           jq -e --arg sha "$GITHUB_SHA" --arg version "$version" --arg run "$run" '
             .gitSha==$sha and .platform=="win-x64" and .version==$version and .runId==$run' build-manifest.json
           base="CartoLite-Windows-$version-x64"
-          sha256sum "$base-Setup.exe" "$base-Portable.zip" | diff -u SHA256SUMS -
+          sha256sum "$base-Setup.exe" "$base-Portable.exe" | diff -u SHA256SUMS -
           echo "BASE=$base" >> "$GITHUB_ENV"
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Attest the tested downloads
@@ -47,10 +47,9 @@ jobs:
         with:
           subject-path: |
             packages/*.exe
-            packages/*.zip
       - name: Publish the Windows release independently of the server
         run: |
           set -euo pipefail
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
             --title "CartoLite for Windows $VERSION" --notes-file windows/RELEASE.md \
-            "packages/$BASE-Setup.exe" "packages/$BASE-Portable.zip" packages/SHA256SUMS packages/build-manifest.json
+            "packages/$BASE-Setup.exe" "packages/$BASE-Portable.exe" packages/SHA256SUMS packages/build-manifest.json

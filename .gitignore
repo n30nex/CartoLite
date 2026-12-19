@@ -19,7 +19,8 @@ windows/**/obj/
 windows/**/.vs/
 windows/**/Data/
 windows/**/*.WebView2/
-windows/CartoLite/CartoLite.ico
+windows/CartoLite.ico
+windows/target/
 windows/**/*.user
 windows/**/*.pfx
 

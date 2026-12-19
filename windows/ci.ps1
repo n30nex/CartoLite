@@ -1,4 +1,4 @@
-# Run on the Windows Actions runner after provisioning .NET, WebView2 and the app icon.
+# Run on the Windows Actions runner after provisioning Rust, WebView2 and the app icon.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -7,10 +7,10 @@ if (-not $IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or
     throw 'Build the Windows release in GitHub Actions.'
 }
 
-$project = Join-Path $PSScriptRoot 'CartoLite\CartoLite.csproj'
-$version = ([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup.Version
+$project = Join-Path $PSScriptRoot 'Cargo.toml'
+$version = (Select-String -Path $project -Pattern '^version = "([0-9.]+)"').Matches[0].Groups[1].Value
 if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected a three-part Windows release version.' }
-if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'CartoLite\CartoLite.ico') -PathType Leaf)) {
+if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'CartoLite.ico') -PathType Leaf)) {
     throw 'Generate the Windows icon before building.'
 }
 
@@ -23,23 +23,35 @@ $publishDir = Join-Path $staging 'publish'
 $portableDir = Join-Path $staging 'Portable test'
 $platform = 'win-x64'
 
-dotnet test (Join-Path $PSScriptRoot 'CartoLite.Tests\CartoLite.Tests.csproj') --configuration Release
-if ($LASTEXITCODE -ne 0) { throw "Windows tests failed ($LASTEXITCODE)." }
-
-dotnet publish $project --configuration Release --runtime $platform --self-contained true -p:DebugType=None -p:DebugSymbols=false --output $publishDir
-if ($LASTEXITCODE -ne 0) { throw "Windows publish failed ($LASTEXITCODE)." }
+$target = 'x86_64-pc-windows-msvc'
+$env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
+$env:CARGO_TARGET_DIR = Join-Path $staging 'target'
+$kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+$rc = Get-Item -Path (Join-Path $kits '*\x64\rc.exe') | Sort-Object FullName -Descending | Select-Object -First 1
+$env:PATH = $rc.DirectoryName + ';' + $env:PATH
+cargo test --locked --manifest-path $project --target $target
+if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed.' }
+cargo build --locked --manifest-path $project --target $target --release
+if ($LASTEXITCODE -ne 0) { throw 'Rust publish failed.' }
+[void][IO.Directory]::CreateDirectory($publishDir)
+$binary = Join-Path $env:CARGO_TARGET_DIR "$target\release\CartoLite.exe"
+Copy-Item -LiteralPath $binary -Destination $publishDir
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+$dumpbin = & $vswhere -latest -products '*' -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+$imports = & $dumpbin /dependents $binary
+if ($LASTEXITCODE -ne 0 -or ($imports -match '(?i)(WebView2Loader|coreclr|mscoree|vcruntime[0-9]+|msvcp[0-9]+).*\.dll')) { throw 'Unexpected runtime dependency.' }
+$imports | Write-Host
 
 & (Join-Path $PSScriptRoot 'package.ps1') -Version $version -PublishDir $publishDir -OutputDir $outputDir
 $installer = Get-Item -LiteralPath (Join-Path $outputDir "CartoLite-Windows-$version-x64-Setup.exe")
-$portable = Get-Item -LiteralPath (Join-Path $outputDir "CartoLite-Windows-$version-x64-Portable.zip")
+$portable = Get-Item -LiteralPath (Join-Path $outputDir "CartoLite-Windows-$version-x64-Portable.exe")
 if ($installer.Length -eq 0 -or $portable.Length -eq 0) { throw 'Empty Windows package.' }
 
-# Exercise the actual archive, including extraction into a path with spaces.
-[IO.Compression.ZipFile]::ExtractToDirectory($portable.FullName, $portableDir)
-if (-not (Test-Path -LiteralPath (Join-Path $portableDir 'portable.flag') -PathType Leaf)) {
-    throw 'The portable archive is missing its mode marker.'
-}
-& (Join-Path $PSScriptRoot 'launch-smoke.ps1') -Exe (Join-Path $portableDir 'CartoLite.exe')
+# Exercise the downloadable file in isolation. A user may also rename the EXE.
+[void][IO.Directory]::CreateDirectory($portableDir)
+Copy-Item -LiteralPath $portable.FullName -Destination $portableDir
+& (Join-Path $PSScriptRoot 'launch-smoke.ps1') -Exe (Join-Path $portableDir $portable.Name)
+if (Get-ChildItem -LiteralPath $portableDir -Force | Where-Object { $_.Name -notin 'Data', $portable.Name }) { throw 'Unexpected portable sidecar.' }
 & (Join-Path $PSScriptRoot 'installer-smoke.ps1') -Version $version -OutputDir $outputDir
 
 $manifest = [ordered]@{

@@ -1,4 +1,4 @@
-# Start the packaged WPF app against a synthetic, loopback-only Worldwide server.
+# Start the packaged Rust app against a synthetic, loopback-only Worldwide server.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Exe)
 
@@ -32,7 +32,7 @@ function Set-Entry([string]$Id, [string]$Text) {
 }
 
 $app = Get-Item -LiteralPath $Exe
-$profileDir = if (Test-Path -LiteralPath (Join-Path $app.DirectoryName 'portable.flag')) {
+$profileDir = if ($app.DirectoryName -ne (Join-Path $env:LOCALAPPDATA 'Programs\CartoLite')) {
     Join-Path $app.DirectoryName 'Data'
 } else {
     Join-Path $env:LOCALAPPDATA 'CartoLite'
@@ -81,18 +81,18 @@ try {
             foreach ($client in $clients) { $client.Dispose() }
             $clients.Clear()
             $second = "http://127.0.0.1:$($listener.LocalEndpoint.Port)"
-            Invoke-Button 'Servers'
-            Invoke-Button 'AddServer'
-            Set-Entry 'ServerName' 'Second mesh'
-            Set-Entry 'Address' $second
+            Invoke-Button '100'
+            Invoke-Button '202'
+            Set-Entry '211' 'Second mesh'
+            Set-Entry '212' $second
             $stage = 'offline'
             $served = $false
-            Invoke-Button 'SaveServer'
+            Invoke-Button '1'
         } elseif ($served -and $stage -eq 'offline' -and $process.MainWindowTitle -like '*Second mesh · CartoLite') {
             if ($process.MainWindowTitle -ceq 'Second mesh · CartoLite') { throw 'Unexpected success on HTTP 503.' }
             $stage = 'retry'
             $served = $false
-            Invoke-Button 'Retry'
+            Invoke-Button '107'
         } elseif ($served -and $stage -eq 'retry' -and $process.MainWindowTitle -ceq 'Second mesh · CartoLite') {
             $loaded = $true
             break
@@ -133,7 +133,9 @@ try {
 
     $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
     if ($saved.PSObject.Properties.Name -contains 'FixtureSeed' -or $saved.Current -cne $second -or
-        $saved.Servers.Count -ne 2 -or $saved.Servers[1].Origin -cne $second -or $saved.Servers[1].Name -cne 'Second mesh' -or $saved.Servers[0].Name -cne 'Fixture' -or $saved.Servers[0].Origin -cne $origin) {
+        $saved.Servers.Count -ne 4 -or $saved.Servers[3].Origin -cne $second -or $saved.Servers[3].Name -cne 'Second mesh' -or
+        $saved.Servers[1].Origin -ne 'https://carto.eastmesh.au' -or $saved.Servers[2].Origin -ne 'https://move.flatuslifir.is' -or
+         $saved.Servers[0].Name -cne 'Fixture' -or $saved.Servers[0].Origin -cne $origin) {
         throw 'CartoLite did not persist the selected Worldwide server.'
     }
     Write-Host 'Verified WebView2 navigation, add and switch servers, HTTP 503 recovery, clean exit and persistence.'
