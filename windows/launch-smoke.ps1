@@ -6,29 +6,56 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Launch checks require a disposable GitHub Actions runner.' }
 
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+# Target only the native HWNDs in the synthetic viewer process. Walking the
+# WebView2 accessibility tree while its controller is closing can block UIA.
+if (-not ('CartoLiteTest' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class CartoLiteTest {
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
+    [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessageTimeoutW(
+        IntPtr hwnd, uint msg, IntPtr wParam, string lParam, uint flags, uint ms, out IntPtr result);
+}
+'@
+}
 
-function Find-Control([string]$Id) {
-    $match = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, $Id)
+function Find-Control([int]$Id) {
     $until = [DateTime]::UtcNow.AddSeconds(10)
-    $byProcess = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$process.Id)
     do {
-        $windows = [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $byProcess)
-        foreach ($window in $windows) {
-            $element = $window.FindFirst([Windows.Automation.TreeScope]::Children, $match)
-            if ($element -and $element.Current.IsEnabled -and -not $element.Current.IsOffscreen) { return $element }
+        $process.Refresh()
+        $root = $process.MainWindowHandle
+        $popup = [CartoLiteTest]::GetLastActivePopup($root)
+        foreach ($window in @($popup, $root)) {
+            if ($window -eq [IntPtr]::Zero -or -not [CartoLiteTest]::IsWindowEnabled($window)) { continue }
+            $child = [CartoLiteTest]::GetDlgItem($window, $Id)
+            if ($child -eq [IntPtr]::Zero) { continue }
+            [uint32]$ownerId = 0
+            $null = [CartoLiteTest]::GetWindowThreadProcessId($child, [ref]$ownerId)
+            if ($ownerId -eq $process.Id -and [CartoLiteTest]::IsWindowEnabled($child) -and [CartoLiteTest]::IsWindowVisible($child)) { return $child }
         }
         Start-Sleep -Milliseconds 100
     } while ([DateTime]::UtcNow -lt $until)
     throw "Missing desktop control: $Id"
 }
 
-function Invoke-Button([string]$Id) {
-    (Find-Control $Id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+function Invoke-Button([int]$Id) {
+    # BM_CLICK must be asynchronous so the fixture can service requests while a dialog is open.
+    if (-not [CartoLiteTest]::PostMessageW((Find-Control $Id), 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)) {
+        throw "Button click failed: $Id"
+    }
 }
 
-function Set-Entry([string]$Id, [string]$Text) {
-    (Find-Control $Id).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
+function Set-Entry([int]$Id, [string]$Text) {
+    $result = [IntPtr]::Zero
+    if ([CartoLiteTest]::SendMessageTimeoutW((Find-Control $Id), 0x000C, [IntPtr]::Zero, $Text, 2, 5000, [ref]$result) -eq [IntPtr]::Zero -or $result -eq [IntPtr]::Zero) {
+        throw "Could not populate field $Id"
+    }
 }
 
 $app = Get-Item -LiteralPath $Exe
