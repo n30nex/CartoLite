@@ -66,9 +66,9 @@ pub fn open(
         "WebView2 couldn’t configure the viewer. Update the Evergreen Runtime and retry."
             .to_string()
     })?;
-    let home = HSTRING::from(format!("{}/", browser.server.origin));
-    unsafe { browser.core.Navigate(&home) }
-        .map_err(|_| "Couldn’t open the server. Check its address and retry.".to_string())?;
+    if !browser.home() {
+        return Err("Couldn’t open the server. Check its address and retry.".to_string());
+    }
     Ok(browser)
 }
 
@@ -149,6 +149,11 @@ impl Browser {
                 let _ = self.core.GoBack();
             }
         }
+    }
+
+    pub fn home(&self) -> bool {
+        let home = HSTRING::from(format!("{}/", self.server.origin));
+        unsafe { self.core.Navigate(&home).is_ok() }
     }
 
     pub fn reload(&self) {
@@ -365,7 +370,7 @@ impl Browser {
                         };
                         notify(
                             generation,
-                            Event::Failed(format!(
+                            Event::Unavailable(format!(
                                 "{reason}Check the server address and your connection, then retry."
                             )),
                         );

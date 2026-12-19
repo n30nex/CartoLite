@@ -69,9 +69,15 @@ try {
     $stage = 'initial'
     $served = $false
     $loaded = $false
+    $outages = 0
+    $previousTitle = ''
     while ($clock.Elapsed.TotalSeconds -lt 100) {
         $process.Refresh()
         if ($process.HasExited) { throw "CartoLite stopped during startup ($($process.ExitCode))." }
+        if ($previousTitle -cne $process.MainWindowTitle) {
+            $previousTitle = $process.MainWindowTitle
+            Write-Host "Synthetic $stage at $($clock.ElapsedMilliseconds) ms, title '$previousTitle'"
+        }
         if ($served -and $stage -eq 'initial' -and $process.MainWindowTitle -ceq 'Fixture · CartoLite') {
             # Add a second server on a different port through the actual packaged dialog.
             $other = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
@@ -88,9 +94,9 @@ try {
             $stage = 'offline'
             $served = $false
             Invoke-Button '1'
-        } elseif ($served -and $stage -eq 'offline' -and $process.MainWindowTitle -like '*Second mesh · CartoLite') {
-            if ($process.MainWindowTitle -ceq 'Second mesh · CartoLite') { throw 'Unexpected success on HTTP 503.' }
-            $stage = 'retry'
+        } elseif ($served -and $stage -eq 'offline' -and $process.MainWindowTitle -like 'Can*t reach Second mesh · CartoLite') {
+            $outages++
+            if ($outages -eq 2) { $stage = 'retry' }
             $served = $false
             Invoke-Button '107'
         } elseif ($served -and $stage -eq 'retry' -and $process.MainWindowTitle -ceq 'Second mesh · CartoLite') {
@@ -122,7 +128,8 @@ try {
             }
             $crlf = [Environment]::NewLine
             $status = if ($stage -eq 'offline') { '503 Service Unavailable' } else { '200 OK' }
-            $response = "HTTP/1.1 $status$($crlf)Content-Type: text/html$($crlf)Connection: close$($crlf)Content-Length: $($body.Length)$crlf$crlf$body"
+            Write-Host "Synthetic $stage response $status at $($clock.ElapsedMilliseconds) ms"
+            $response = "HTTP/1.1 $status$($crlf)Cache-Control: no-store$($crlf)Content-Type: text/html$($crlf)Connection: close$($crlf)Content-Length: $($body.Length)$crlf$crlf$body"
             $bytes = [Text.Encoding]::ASCII.GetBytes($response)
             $stream.Write($bytes, 0, $bytes.Length)
             $reader.Dispose()

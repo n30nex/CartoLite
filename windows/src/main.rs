@@ -38,6 +38,7 @@ enum Event {
     Timeout(usize),
     Ready,
     Failed(String),
+    Unavailable(String),
     Back(bool),
     External(String),
     Shortcut(u32),
@@ -154,7 +155,8 @@ impl Session {
         if let Some(web) = &self.web {
             web.show(false);
         }
-        SetWindowTextW(self.hwnd, w!("Connecting · CartoLite"));
+        let title = format!("Connecting to {} · CartoLite", self.server().name);
+        SetWindowTextW(self.hwnd, wide(&title).as_ptr());
         notice(
             self.hwnd,
             format!("Opening {}", self.server().name),
@@ -200,10 +202,14 @@ impl Session {
     }
 
     unsafe fn failure(&mut self, reason: String) {
-        KillTimer(self.hwnd, self.timer);
         self.generation += 1;
-        self.ready = false;
+        self.unavailable(reason);
         self.web = None;
+    }
+
+    unsafe fn unavailable(&mut self, reason: String) {
+        KillTimer(self.hwnd, self.timer);
+        self.ready = false;
         EnableWindow(GetDlgItem(self.hwnd, BACK), 0);
         let title = format!("Can’t reach {}", self.server().name);
         SetWindowTextW(self.hwnd, wide(&format!("{title} · CartoLite")).as_ptr());
@@ -328,6 +334,14 @@ impl Session {
                     web.reload();
                 }
             }
+            RELOAD | RETRY if !self.ready && self.web.is_some() => {
+                self.loading();
+                if let Some(web) = &self.web {
+                    if !web.home() {
+                        self.failure("Couldn’t reopen the server. Please retry.".into());
+                    }
+                }
+            }
             RELOAD | RETRY => self.connect(),
             OPEN => {
                 let current = self
@@ -385,6 +399,9 @@ impl Session {
                     );
                 }
             }
+            // HTTP errors leave a functioning controller. Avoid a synchronous
+            // Close during navigation teardown and reuse its profile for Retry.
+            Event::Unavailable(reason) => self.unavailable(reason),
             Event::Failed(reason) => self.failure(reason),
             Event::Back(can) => {
                 EnableWindow(GetDlgItem(self.hwnd, BACK), can as i32);
