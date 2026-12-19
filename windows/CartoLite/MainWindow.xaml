@@ -1,0 +1,51 @@
+<Window x:Class="CartoLite.Windows.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="CartoLite" WindowStartupLocation="CenterScreen" Style="{StaticResource Shell}"
+    MinWidth="630" MinHeight="380" PreviewKeyDown="Shortcut">
+  <DockPanel>
+    <Border x:Name="Toolbar" DockPanel.Dock="Top" BorderBrush="{StaticResource Edge}" BorderThickness="0,0,0,1" Padding="10,6">
+      <DockPanel LastChildFill="True">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button x:Name="Back" Style="{StaticResource IconButton}" ToolTip="Back (Alt+Left)" AutomationProperties.Name="Back" Content="&#xE72B;" Click="GoBack" IsEnabled="False"/>
+          <Button Style="{StaticResource IconButton}" ToolTip="Reload (Ctrl+R)" AutomationProperties.Name="Reload" Content="&#xE72C;" Click="Reload"/>
+          <Button Style="{StaticResource IconButton}" ToolTip="Open in browser" AutomationProperties.Name="Open in browser" Content="&#xE8A7;" Click="Browser"/>
+          <Border Width="1" Height="22" Background="{StaticResource Edge}" Margin="8,0"/>
+          <Button x:Name="Pin" Style="{StaticResource IconButton}" Click="TogglePin"/>
+          <Button Style="{StaticResource IconButton}" ToolTip="Full screen (F11)" AutomationProperties.Name="Full screen" Content="&#xE740;" Click="ToggleFull"/>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="4,0,16,0">
+          <Image Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}" Width="30" Height="30" Margin="0,0,8,0"/>
+          <TextBlock VerticalAlignment="Center" FontSize="17" FontWeight="Bold" Text="CartoLite"/>
+        </StackPanel>
+        <Button x:Name="Servers" AutomationProperties.Name="Choose server" AutomationProperties.AutomationId="Servers"
+            ToolTip="Choose or add a server (Ctrl+L)" Click="Choose" MaxWidth="370" HorizontalAlignment="Left"
+            HorizontalContentAlignment="Stretch" Padding="12,4" Margin="0,0,10,0">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="16,0,0,0"/>
+            <StackPanel>
+              <TextBlock x:Name="Profile" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="{StaticResource Mint}"/>
+              <TextBlock x:Name="Origin" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{StaticResource Muted}"/>
+            </StackPanel>
+          </DockPanel>
+        </Button>
+      </DockPanel>
+    </Border>
+    <Button x:Name="ExitFocus" DockPanel.Dock="Top" Visibility="Collapsed" Click="ToggleFull"
+        Background="{StaticResource Ink}" Padding="0" BorderBrush="Transparent" MinHeight="22" FontSize="12"
+        Foreground="{StaticResource Muted}" Content="Exit full screen    ·    F11"/>
+    <Grid>
+      <Grid x:Name="Surface"/>
+      <StackPanel x:Name="Notice" VerticalAlignment="Center" HorizontalAlignment="Center" Width="412">
+        <TextBlock x:Name="Headline" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"/>
+        <TextBlock x:Name="Detail" TextWrapping="Wrap" TextAlignment="Center" Foreground="{StaticResource Muted}" Margin="0,8,0,20"/>
+        <ProgressBar x:Name="Progress" Height="3" Width="240" IsIndeterminate="True" Foreground="{StaticResource Mint}" Background="{StaticResource Panel}" BorderThickness="0"/>
+        <StackPanel x:Name="Recovery" Visibility="Collapsed" Orientation="Horizontal" HorizontalAlignment="Center">
+          <Button AutomationProperties.AutomationId="Retry" Style="{StaticResource Primary}" Content="_Retry" Click="Reload"/>
+          <Button Margin="8,0,0,0" Content="_Choose server" Click="Choose"/>
+          <Button x:Name="Runtime" Margin="8,0,0,0" Content="Get _WebView2" Click="DownloadRuntime"/>
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+  </DockPanel>
+</Window>

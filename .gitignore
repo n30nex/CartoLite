@@ -13,6 +13,16 @@ web/playwright-report/
 web/test-results/
 artifacts/
 
+# Desktop outputs and WebView2 profiles
+windows/**/bin/
+windows/**/obj/
+windows/**/.vs/
+windows/**/Data/
+windows/**/*.WebView2/
+windows/CartoLite/CartoLite.ico
+windows/**/*.user
+windows/**/*.pfx
+
 # Android build state and signing material
 android/.gradle/
 android/local.properties
