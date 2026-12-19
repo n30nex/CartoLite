@@ -8,8 +8,8 @@ use webview2_com::{
     CreateCoreWebView2EnvironmentCompletedHandler, DownloadStartingEventHandler,
     HistoryChangedEventHandler, LaunchingExternalUriSchemeEventHandler,
     Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler,
-    ProcessFailedEventHandler,
+    NavigationStartingEventHandler, NewWindowRequestedEventHandler,
+    PermissionRequestedEventHandler, ProcessFailedEventHandler,
 };
 use windows::{
     core::{Interface, Result as WinResult, BOOL, HSTRING, PCWSTR, PWSTR},
@@ -31,7 +31,9 @@ pub struct Browser {
 impl Drop for Browser {
     fn drop(&mut self) {
         // Closing releases all event subscriptions. No handler owns a WebView.
-        unsafe { let _ = self.controller.Close(); }
+        unsafe {
+            let _ = self.controller.Close();
+        }
     }
 }
 
@@ -49,12 +51,20 @@ pub fn open(
         "WebView2 couldn’t start. Install or update the Evergreen Runtime and check that the data folder is writable.".to_string()
     })?;
     let core = unsafe { controller.CoreWebView2() }.map_err(|_| {
-        unsafe { let _ = controller.Close(); }
+        unsafe {
+            let _ = controller.Close();
+        }
         "WebView2 couldn’t create the browser.".to_string()
     })?;
-    let browser = Browser { controller, core, server, fullscreen: Rc::new(Cell::new(false)) };
+    let browser = Browser {
+        controller,
+        core,
+        server,
+        fullscreen: Rc::new(Cell::new(false)),
+    };
     browser.configure(generation).map_err(|_| {
-        "WebView2 couldn’t configure the viewer. Update the Evergreen Runtime and retry.".to_string()
+        "WebView2 couldn’t configure the viewer. Update the Evergreen Runtime and retry."
+            .to_string()
     })?;
     let home = HSTRING::from(format!("{}/", browser.server.origin));
     unsafe { browser.core.Navigate(&home) }
@@ -70,8 +80,12 @@ fn create_controller(hwnd: HWND, folder: &Path) -> webview2_com::Result<ICoreWeb
     CreateCoreWebView2EnvironmentCompletedHandler::wait_for_async_operation(
         Box::new(move |handler| unsafe {
             CreateCoreWebView2EnvironmentWithOptions(
-                PCWSTR::null(), &folder, None::<&ICoreWebView2EnvironmentOptions>, &handler,
-            ).map_err(Into::into)
+                PCWSTR::null(),
+                &folder,
+                None::<&ICoreWebView2EnvironmentOptions>,
+                &handler,
+            )
+            .map_err(Into::into)
         }),
         Box::new(move |status, environment| {
             status?;
@@ -79,11 +93,17 @@ fn create_controller(hwnd: HWND, folder: &Path) -> webview2_com::Result<ICoreWeb
             Ok(())
         }),
     )?;
-    let environment = rx.recv().ok().flatten().ok_or(webview2_com::Error::SendError)?;
+    let environment = rx
+        .recv()
+        .ok()
+        .flatten()
+        .ok_or(webview2_com::Error::SendError)?;
     let (tx, rx) = mpsc::channel();
     CreateCoreWebView2ControllerCompletedHandler::wait_for_async_operation(
         Box::new(move |handler| unsafe {
-            environment.CreateCoreWebView2Controller(hwnd, &handler).map_err(Into::into)
+            environment
+                .CreateCoreWebView2Controller(hwnd, &handler)
+                .map_err(Into::into)
         }),
         Box::new(move |status, controller| {
             status?;
@@ -91,7 +111,10 @@ fn create_controller(hwnd: HWND, folder: &Path) -> webview2_com::Result<ICoreWeb
             Ok(())
         }),
     )?;
-    rx.recv().ok().flatten().ok_or(webview2_com::Error::SendError)
+    rx.recv()
+        .ok()
+        .flatten()
+        .ok_or(webview2_com::Error::SendError)
 }
 
 impl Browser {
@@ -103,11 +126,17 @@ impl Browser {
     }
 
     pub fn show(&self, visible: bool) {
-        unsafe { let _ = self.controller.SetIsVisible(visible); }
+        unsafe {
+            let _ = self.controller.SetIsVisible(visible);
+        }
     }
 
     pub fn focus(&self) {
-        unsafe { let _ = self.controller.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); }
+        unsafe {
+            let _ = self
+                .controller
+                .MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+        }
     }
 
     pub fn set_fullscreen(&self, active: bool) {
@@ -116,17 +145,23 @@ impl Browser {
 
     pub fn back(&self) {
         if can_go_back(&self.core) {
-            unsafe { let _ = self.core.GoBack(); }
+            unsafe {
+                let _ = self.core.GoBack();
+            }
         }
     }
 
     pub fn reload(&self) {
-        unsafe { let _ = self.core.Reload(); }
+        unsafe {
+            let _ = self.core.Reload();
+        }
     }
 
     pub fn url(&self) -> Option<String> {
         let mut source = PWSTR::null();
-        unsafe { self.core.Source(&mut source).ok()?; }
+        unsafe {
+            self.core.Source(&mut source).ok()?;
+        }
         let uri = take_pwstr(source);
         self.server.allows(&uri).then_some(uri)
     }
@@ -156,15 +191,16 @@ impl Browser {
                 })),
                 &mut token,
             )?;
-            core.cast::<ICoreWebView2_18>()?.add_LaunchingExternalUriScheme(
-                &LaunchingExternalUriSchemeEventHandler::create(Box::new(|_, args| {
-                    if let Some(args) = args {
-                        args.SetCancel(true)?;
-                    }
-                    Ok(())
-                })),
-                &mut token,
-            )?;
+            core.cast::<ICoreWebView2_18>()?
+                .add_LaunchingExternalUriScheme(
+                    &LaunchingExternalUriSchemeEventHandler::create(Box::new(|_, args| {
+                        if let Some(args) = args {
+                            args.SetCancel(true)?;
+                        }
+                        Ok(())
+                    })),
+                    &mut token,
+                )?;
             core.cast::<ICoreWebView2_4>()?.add_DownloadStarting(
                 &DownloadStartingEventHandler::create(Box::new(|_, args| {
                     if let Some(args) = args {
@@ -198,10 +234,17 @@ impl Browser {
                     if let Some(args) = args {
                         let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
                         args.ProcessFailedKind(&mut kind)?;
-                        if matches!(kind, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
-                            | COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED)
-                        {
-                            notify(generation, Event::Failed("The viewer stopped. Retry to reopen this server.".into()));
+                        if matches!(
+                            kind,
+                            COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+                                | COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+                        ) {
+                            notify(
+                                generation,
+                                Event::Failed(
+                                    "The viewer stopped. Retry to reopen this server.".into(),
+                                ),
+                            );
                         }
                     }
                     Ok(())
@@ -320,9 +363,12 @@ impl Browser {
                         } else {
                             String::new()
                         };
-                        notify(generation, Event::Failed(format!(
-                            "{reason}Check the server address and your connection, then retry."
-                        )));
+                        notify(
+                            generation,
+                            Event::Failed(format!(
+                                "{reason}Check the server address and your connection, then retry."
+                            )),
+                        );
                     }
                     Ok(())
                 })),
@@ -374,15 +420,18 @@ fn shortcut(
     let mut key = 0;
     unsafe {
         args.KeyEventKind(&mut kind)?;
-        if !matches!(kind, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
-            | COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN)
-        {
+        if !matches!(
+            kind,
+            COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN | COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN
+        ) {
             return Ok(());
         }
         args.VirtualKey(&mut key)?;
         let down = |vk: VIRTUAL_KEY| GetKeyState(i32::from(vk.0)) < 0;
         let handled = match (down(VK_CONTROL), down(VK_MENU), VIRTUAL_KEY(key as u16)) {
-            (true, false, VK_L | VK_R) | (false, true, VK_LEFT) | (false, false, VK_F5 | VK_F11) => true,
+            (true, false, VK_L | VK_R)
+            | (false, true, VK_LEFT)
+            | (false, false, VK_F5 | VK_F11) => true,
             (false, false, VK_ESCAPE) => fullscreen,
             _ => false,
         };

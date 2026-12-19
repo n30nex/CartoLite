@@ -79,7 +79,10 @@ fn origin(input: &str, root_only: bool) -> Option<String> {
         return None;
     }
     if root_only
-        && !matches!(path, "" | "/" | "/netgraph" | "/netgraph/" | "/terminal" | "/terminal/")
+        && !matches!(
+            path,
+            "" | "/" | "/netgraph" | "/netgraph/" | "/terminal" | "/terminal/"
+        )
     {
         return None;
     }
@@ -91,7 +94,9 @@ fn origin(input: &str, root_only: bool) -> Option<String> {
             || name.split('.').any(|label| {
                 label.is_empty()
                     || label.len() > 63
-                    || !label.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+                    || !label
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
             })
         {
             return None;
@@ -162,7 +167,8 @@ impl Settings {
             None => self.servers.len(),
         };
         let name = name.trim();
-        if name.is_empty() || name.encode_utf16().count() > 48 || name.chars().any(char::is_control) {
+        if name.is_empty() || name.encode_utf16().count() > 48 || name.chars().any(char::is_control)
+        {
             return Err("Enter a server name of 1 to 48 characters.".into());
         }
         let origin = origin(address.trim(), true).ok_or(
@@ -180,7 +186,10 @@ impl Settings {
                 return Err("Choose a different name for this server.".into());
             }
         }
-        let server = Server { name: name.into(), origin };
+        let server = Server {
+            name: name.into(),
+            origin,
+        };
         if editing.is_some() {
             self.servers[index] = server;
         } else {
@@ -222,12 +231,22 @@ impl Settings {
             }
         }
         if let Some(current) = data["Current"].as_str() {
-            settings.current = settings.servers.iter().position(|s| s.origin == current).unwrap_or(0);
+            settings.current = settings
+                .servers
+                .iter()
+                .position(|s| s.origin == current)
+                .unwrap_or(0);
         }
-        if let Some(width) = data["Width"].as_f64().filter(|v| (480.0..=16384.0).contains(v)) {
+        if let Some(width) = data["Width"]
+            .as_f64()
+            .filter(|v| (480.0..=16384.0).contains(v))
+        {
             settings.width = width;
         }
-        if let Some(height) = data["Height"].as_f64().filter(|v| (320.0..=16384.0).contains(v)) {
+        if let Some(height) = data["Height"]
+            .as_f64()
+            .filter(|v| (320.0..=16384.0).contains(v))
+        {
             settings.height = height;
         }
         settings.maximized = data["Maximized"].as_bool().unwrap_or(false);
@@ -237,9 +256,10 @@ impl Settings {
     }
 
     pub fn save(&self, file: &Path) -> io::Result<()> {
-        let current = self.servers.get(self.current).ok_or_else(|| {
-            io::Error::new(io::ErrorKind::InvalidInput, "Choose a saved server.")
-        })?;
+        let current = self
+            .servers
+            .get(self.current)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Choose a saved server."))?;
         // Keep the Windows 1.0 JSON schema so upgrades and rollbacks both work.
         let data = json!({
             "Servers": &self.servers[1..],
@@ -253,10 +273,15 @@ impl Settings {
         if let Some(folder) = file.parent() {
             fs::create_dir_all(folder)?;
         }
-        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
         let tmp = file.with_extension(format!("{}.{stamp}.tmp", std::process::id()));
         let mut stream = File::create_new(&tmp)?;
-        let written = stream.write_all(data.to_string().as_bytes()).and_then(|_| stream.sync_all());
+        let written = stream
+            .write_all(data.to_string().as_bytes())
+            .and_then(|_| stream.sync_all());
         drop(stream);
         let result = written.and_then(|_| fs::rename(&tmp, file));
         if result.is_err() {
@@ -271,8 +296,12 @@ mod tests {
     use super::*;
 
     fn test_folder(case: &str) -> std::path::PathBuf {
-        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let folder = std::env::temp_dir().join(format!("cartolite-{case}-{}-{stamp}", std::process::id()));
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let folder =
+            std::env::temp_dir().join(format!("cartolite-{case}-{}-{stamp}", std::process::id()));
         fs::create_dir(&folder).unwrap();
         folder
     }
@@ -281,8 +310,12 @@ mod tests {
     fn example_upgrade_preserves_aliases_and_selection() {
         let folder = test_folder("upgrade");
         let path = folder.join("settings.json");
-        fs::write(&path, r#"{"Servers":[{"Name":"Home", "Origin":"https://carto.eastmesh.au"}],
-            "Current":"https://carto.eastmesh.au"}"#).unwrap();
+        fs::write(
+            &path,
+            r#"{"Servers":[{"Name":"Home", "Origin":"https://carto.eastmesh.au"}],
+            "Current":"https://carto.eastmesh.au"}"#,
+        )
+        .unwrap();
         let mut settings = Settings::load(&path);
         settings.add_examples();
         assert_eq!(settings.current, 1);
@@ -293,7 +326,9 @@ mod tests {
         fs::remove_dir(folder).unwrap();
 
         let mut conflict = Settings::default();
-        conflict.save_server("eastmesh", "https://other.example", None).unwrap();
+        conflict
+            .save_server("eastmesh", "https://other.example", None)
+            .unwrap();
         conflict.add_examples();
         assert_eq!(conflict.servers[1].origin, "https://other.example");
         assert_eq!(conflict.servers.len(), 3);
@@ -308,7 +343,9 @@ mod tests {
         assert_eq!(settings.current, 0);
         assert_eq!(settings.servers[1].name, "EastMesh");
         assert_eq!(settings.servers[2].origin, "https://move.flatuslifir.is");
-        settings.save_server("Home", "https://home.example", Some(1)).unwrap();
+        settings
+            .save_server("Home", "https://home.example", Some(1))
+            .unwrap();
         settings.remove(2).unwrap();
         settings.save(&path).unwrap();
         let mut restored = Settings::load(&path);
@@ -323,9 +360,15 @@ mod tests {
     fn canada_cannot_be_shadowed_or_changed() {
         let mut settings = Settings::default();
         assert!(settings.remove(0).is_err());
-        assert!(settings.save_server("Edited", "https://other.example", Some(0)).is_err());
-        assert!(settings.save_server("Alias", "https://CARTO.CANADAVERSE.ORG:443/", None).is_err());
-        assert!(settings.save_server("cartolite canada", "https://other.example", None).is_err());
+        assert!(settings
+            .save_server("Edited", "https://other.example", Some(0))
+            .is_err());
+        assert!(settings
+            .save_server("Alias", "https://CARTO.CANADAVERSE.ORG:443/", None)
+            .is_err());
+        assert!(settings
+            .save_server("cartolite canada", "https://other.example", None)
+            .is_err());
         assert_eq!(settings.servers, Settings::default().servers);
         assert_eq!(settings.current, 0);
     }
@@ -333,23 +376,39 @@ mod tests {
     #[test]
     fn edits_and_removals_preserve_the_selected_server() {
         let mut s = Settings::default();
-        let a = s.save_server(" First ", " https://FIRST.example:443/ ", None).unwrap();
+        let a = s
+            .save_server(" First ", " https://FIRST.example:443/ ", None)
+            .unwrap();
         assert_eq!(s.servers[a].name, "First");
         assert_eq!(s.current, 0);
         s.current = a;
-        assert!(s.save_server("Second", "https://first.example", None).is_err());
-        assert!(s.save_server("first", "https://second.example", None).is_err());
-        let b = s.save_server("Second", "https://second.example", None).unwrap();
-        assert!(s.save_server("First", "https://second.example", Some(a)).is_err());
+        assert!(s
+            .save_server("Second", "https://first.example", None)
+            .is_err());
+        assert!(s
+            .save_server("first", "https://second.example", None)
+            .is_err());
+        let b = s
+            .save_server("Second", "https://second.example", None)
+            .unwrap();
+        assert!(s
+            .save_server("First", "https://second.example", Some(a))
+            .is_err());
         assert_eq!(s.servers[a].origin, "https://first.example");
-        let edited = s.save_server("Updated", "http://mesh.local:8080", Some(a)).unwrap();
+        let edited = s
+            .save_server("Updated", "http://mesh.local:8080", Some(a))
+            .unwrap();
         assert_eq!(s.current, edited);
         assert_eq!(s.servers[edited].name, "Updated");
         s.remove(b).unwrap();
         assert_eq!(s.current, edited);
         assert!(s.remove(b).is_err());
-        assert!(s.save_server("Stale", "https://other.example", Some(b)).is_err());
-        s.current = s.save_server("Second", "https://second.example", None).unwrap();
+        assert!(s
+            .save_server("Stale", "https://other.example", Some(b))
+            .is_err());
+        s.current = s
+            .save_server("Second", "https://second.example", None)
+            .unwrap();
         s.remove(a).unwrap();
         assert_eq!(s.servers[s.current].name, "Second");
         s.remove(s.current).unwrap();
@@ -360,7 +419,10 @@ mod tests {
     fn accepts_https_and_local_http_origins() {
         for (input, expected) in [
             ("https://MESH.example:443/netgraph/", "https://mesh.example"),
-            ("https://mesh.example:8443/terminal", "https://mesh.example:8443"),
+            (
+                "https://mesh.example:8443/terminal",
+                "https://mesh.example:8443",
+            ),
             ("http://localhost:80/", "http://localhost"),
             ("http://127.0.0.1:8080", "http://127.0.0.1:8080"),
             ("http://[::1]:8080/", "http://[::1]:8080"),
@@ -417,14 +479,20 @@ mod tests {
             "file:///C:/data",
             r"https://mesh.example\elsewhere",
         ] {
-            assert!(settings.save_server("Example", address, None).is_err(), "{address}");
+            assert!(
+                settings.save_server("Example", address, None).is_err(),
+                "{address}"
+            );
         }
         assert_eq!(settings.servers.len(), 1);
     }
 
     #[test]
     fn navigation_is_limited_to_the_selected_origin() {
-        let server = Server { name: "Mesh".into(), origin: "https://mesh.example".into() };
+        let server = Server {
+            name: "Mesh".into(),
+            origin: "https://mesh.example".into(),
+        };
         for uri in [
             "https://mesh.example:8443",
             "https://mesh.example.elsewhere.example",
@@ -447,7 +515,10 @@ mod tests {
 
     #[test]
     fn supports_existing_profile_directories() {
-        let server = Server { name: "Synthetic".into(), origin: "abc".into() };
+        let server = Server {
+            name: "Synthetic".into(),
+            origin: "abc".into(),
+        };
         assert_eq!(server.profile_id(), "BA7816BF8F01CFEA414140DE");
     }
 
@@ -456,7 +527,9 @@ mod tests {
         let folder = test_folder("settings");
         let path = folder.join("viewer/settings.json");
         let mut settings = Settings::load(&path);
-        settings.current = settings.save_server("Local", "http://localhost:8080", None).unwrap();
+        settings.current = settings
+            .save_server("Local", "http://localhost:8080", None)
+            .unwrap();
         settings.save(&path).unwrap();
         settings.width = 1480.0;
         settings.height = 920.0;
@@ -470,14 +543,21 @@ mod tests {
         assert!(saved.always_on_top && saved.maximized);
         assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
         let disk: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-        assert_eq!(disk["Servers"], json!([{"Name":"Local", "Origin":"http://localhost:8080"}]));
+        assert_eq!(
+            disk["Servers"],
+            json!([{"Name":"Local", "Origin":"http://localhost:8080"}])
+        );
         assert_eq!(disk["Current"], "http://localhost:8080");
         assert_eq!(disk["AlwaysOnTop"], true);
 
-        fs::write(&path, r#"{"Width":-1, "Height":123456, "Current":"https://other.example",
+        fs::write(
+            &path,
+            r#"{"Width":-1, "Height":123456, "Current":"https://other.example",
             "Servers":[null, {}, {"Name":"Broken","Origin":"https://user:example@other.example"},
                 {"Name":"Valid","Origin":"https://mesh.example"},
-                {"Name":"Duplicate","Origin":"https://mesh.example"}]}"#).unwrap();
+                {"Name":"Duplicate","Origin":"https://mesh.example"}]}"#,
+        )
+        .unwrap();
         let repaired = Settings::load(&path);
         assert_eq!(repaired.servers.len(), 2);
         assert_eq!(repaired.servers[1].name, "Valid");
@@ -486,7 +566,11 @@ mod tests {
 
         fs::write(&path, "{").unwrap();
         assert_eq!(Settings::load(&path).servers, Settings::default().servers);
-        fs::write(&path, " ".repeat(MAX_BYTES as usize) + r#"{"Maximized":true}"#).unwrap();
+        fs::write(
+            &path,
+            " ".repeat(MAX_BYTES as usize) + r#"{"Maximized":true}"#,
+        )
+        .unwrap();
         assert!(!Settings::load(&path).maximized);
         fs::remove_file(&path).unwrap();
         fs::remove_dir(path.parent().unwrap()).unwrap();
@@ -500,9 +584,20 @@ mod tests {
             assert!(s.save_server(name, "https://mesh.example", None).is_err());
         }
         for n in 0..64 {
-            s.save_server(&format!("Server {n}"), &format!("https://mesh{n}.example"), None).unwrap();
+            s.save_server(
+                &format!("Server {n}"),
+                &format!("https://mesh{n}.example"),
+                None,
+            )
+            .unwrap();
         }
-        assert!(s.save_server("Overflow", "https://more.example", None).is_err());
-        assert_eq!(s.save_server("Other", "https://other.example", Some(1)).unwrap(), 1);
+        assert!(s
+            .save_server("Overflow", "https://more.example", None)
+            .is_err());
+        assert_eq!(
+            s.save_server("Other", "https://other.example", Some(1))
+                .unwrap(),
+            1
+        );
     }
 }

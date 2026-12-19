@@ -28,6 +28,8 @@ $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-sta
 $env:CARGO_TARGET_DIR = Join-Path $staging 'target'
 $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
 $rc = Get-Item -Path (Join-Path $kits '*\x64\rc.exe') | Sort-Object FullName -Descending | Select-Object -First 1
+$sdk = Join-Path (Split-Path -Parent $kits) "Include\$($rc.Directory.Parent.Name)"
+$env:INCLUDE = "$sdk\um;$sdk\shared;$sdk\ucrt"
 $env:PATH = $rc.DirectoryName + ';' + $env:PATH
 cargo test --locked --manifest-path $project --target $target
 if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed.' }

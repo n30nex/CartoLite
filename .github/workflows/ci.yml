@@ -647,20 +647,9 @@ jobs:
           rustup show active-toolchain
           cargo --version
           rustc --version
-      - name: Resolve first Rust lockfile for review
-        if: github.event_name == 'pull_request'
+      - name: Check Rust formatting
         working-directory: windows
-        run: |
-          cargo generate-lockfile
-          cargo fmt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'pull_request'
-        with:
-          name: rust-source-review
-          path: |
-            windows/Cargo.lock
-            windows/src/*.rs
-            windows/build.rs
+        run: cargo fmt --check
       - name: Check WebView2 on the test runner
         run: ./windows/runtime.ps1
       - name: Render application icon

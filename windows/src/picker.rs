@@ -17,8 +17,17 @@ struct Picker {
 }
 
 pub unsafe fn choose(parent: HWND, settings: &Settings) -> Option<Settings> {
-    let mut picker = Picker { draft: settings.clone(), editing: None };
-    let result = DialogBoxParamW(instance(), 200 as _, parent, Some(list_proc), &mut picker as *mut _ as isize);
+    let mut picker = Picker {
+        draft: settings.clone(),
+        editing: None,
+    };
+    let result = DialogBoxParamW(
+        instance(),
+        200 as _,
+        parent,
+        Some(list_proc),
+        &mut picker as *mut _ as isize,
+    );
     (result == IDOK as isize).then_some(picker.draft)
 }
 
@@ -40,7 +49,13 @@ unsafe fn selection_changed(dialog: HWND, settings: &Settings) {
 unsafe fn fill(dialog: HWND, settings: &Settings) {
     SendDlgItemMessageW(dialog, LIST, LB_RESETCONTENT, 0, 0);
     for server in &settings.servers {
-        SendDlgItemMessageW(dialog, LIST, LB_ADDSTRING, 0, wide(&server.name).as_ptr() as isize);
+        SendDlgItemMessageW(
+            dialog,
+            LIST,
+            LB_ADDSTRING,
+            0,
+            wide(&server.name).as_ptr() as isize,
+        );
     }
     SendDlgItemMessageW(dialog, LIST, LB_SETCURSEL, settings.current, 0);
     selection_changed(dialog, settings);
@@ -53,24 +68,44 @@ unsafe extern "system" fn list_proc(dialog: HWND, msg: u32, w: usize, l: isize) 
         fill(dialog, &(*(l as *const Picker)).draft);
         return 1;
     }
-    if msg != WM_COMMAND { return panel_color(msg, w); }
+    if msg != WM_COMMAND {
+        return panel_color(msg, w);
+    }
     let state = GetWindowLongPtrW(dialog, GWLP_USERDATA) as *mut Picker;
-    if state.is_null() { return 0; }
+    if state.is_null() {
+        return 0;
+    }
     let action = (w & 0xffff) as i32;
     let index = selected(dialog);
     if action == IDCANCEL {
         EndDialog(dialog, IDCANCEL as isize);
     } else if action == LIST && (w >> 16) as u32 == LBN_SELCHANGE {
         selection_changed(dialog, &(*state).draft);
-    } else if action == ADD || (action == EDIT && index > 0 && index < (&(*state).draft.servers).len()) {
+    } else if action == ADD
+        || (action == EDIT && index > 0 && index < (&(*state).draft.servers).len())
+    {
         (*state).editing = (action == EDIT).then_some(index);
-        if DialogBoxParamW(instance(), 210 as _, dialog, Some(edit_proc), state as isize) == IDOK as isize {
+        if DialogBoxParamW(
+            instance(),
+            210 as _,
+            dialog,
+            Some(edit_proc),
+            state as isize,
+        ) == IDOK as isize
+        {
             EndDialog(dialog, IDOK as isize);
         }
     } else if action == REMOVE && index > 0 && index < (&(*state).draft.servers).len() {
         let name = &(&(*state).draft.servers)[index].name;
-        let prompt = format!("Remove {name} from this list? Its web preferences will stay on this device.");
-        if MessageBoxW(dialog, wide(&prompt).as_ptr(), w!("Remove server"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES {
+        let prompt =
+            format!("Remove {name} from this list? Its web preferences will stay on this device.");
+        if MessageBoxW(
+            dialog,
+            wide(&prompt).as_ptr(),
+            w!("Remove server"),
+            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
+        ) == IDYES
+        {
             if (*state).draft.remove(index).is_ok() {
                 fill(dialog, &(*state).draft);
                 SetFocus(GetDlgItem(dialog, LIST));
@@ -81,7 +116,9 @@ unsafe extern "system" fn list_proc(dialog: HWND, msg: u32, w: usize, l: isize) 
             (*state).draft.current = index;
             EndDialog(dialog, IDOK as isize);
         }
-    } else { return 0; }
+    } else {
+        return 0;
+    }
     1
 }
 
@@ -100,20 +137,36 @@ unsafe extern "system" fn edit_proc(dialog: HWND, msg: u32, w: usize, l: isize) 
         }
         return 1;
     }
-    if msg != WM_COMMAND { return panel_color(msg, w); }
+    if msg != WM_COMMAND {
+        return panel_color(msg, w);
+    }
     match (w & 0xffff) as i32 {
-        IDCANCEL => { EndDialog(dialog, IDCANCEL as isize); }
+        IDCANCEL => {
+            EndDialog(dialog, IDCANCEL as isize);
+        }
         IDOK => {
             let name = control_text(GetDlgItem(dialog, NAME_FIELD));
             let address = control_text(GetDlgItem(dialog, URL_FIELD));
             let state = GetWindowLongPtrW(dialog, GWLP_USERDATA) as *mut Picker;
-            if state.is_null() { return 0; }
-            match (*state).draft.save_server(&name, &address, (*state).editing) {
+            if state.is_null() {
+                return 0;
+            }
+            match (*state)
+                .draft
+                .save_server(&name, &address, (*state).editing)
+            {
                 Ok(i) => {
                     (*state).draft.current = i;
                     EndDialog(dialog, IDOK as isize);
                 }
-                Err(error) => { MessageBoxW(dialog, wide(&error).as_ptr(), w!("Check server details"), MB_ICONWARNING); }
+                Err(error) => {
+                    MessageBoxW(
+                        dialog,
+                        wide(&error).as_ptr(),
+                        w!("Check server details"),
+                        MB_ICONWARNING,
+                    );
+                }
             }
         }
         _ => return 0,
