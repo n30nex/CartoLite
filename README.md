@@ -4,7 +4,7 @@
 
 **See and hear the Canadian MeshCore network in motion.**
 
-[Open the live map](https://carto.canadaverse.org/) · [Android app](https://canadaverse.org/cartolite/) · [Latest release](https://github.com/n30nex/CartoLite/releases/latest) · [Host your own mesh](https://github.com/n30nex/CartoLite-Server)
+[Open the live map](https://carto.canadaverse.org/) · [Windows 1.1.0](#windows-desktop) · [Android app](https://canadaverse.org/cartolite/) · [Latest server release](https://github.com/n30nex/CartoLite/releases/latest) · [Host your own mesh](https://github.com/n30nex/CartoLite-Server)
 
 CartoLite turns the Canada MQTT feed into a compact live map, an interactive topology diagram and a customisable Terminal. Packets animate only when observed. Retained routes show confirmed links.
 
@@ -16,9 +16,11 @@ CartoLite turns the Canada MQTT feed into a compact live map, an interactive top
 
 ## Windows desktop
 
-[Installer](https://github.com/n30nex/CartoLite/releases/download/windows-v1.1.0/CartoLite-Windows-1.1.0-x64-Setup.exe) · [Portable EXE](https://github.com/n30nex/CartoLite/releases/download/windows-v1.1.0/CartoLite-Windows-1.1.0-x64-Portable.exe) · [Checksums and release notes](https://github.com/n30nex/CartoLite/releases/tag/windows-v1.1.0)
+[Installer (2.66 MB)](https://github.com/n30nex/CartoLite/releases/download/windows-v1.1.0/CartoLite-Windows-1.1.0-x64-Setup.exe) · [Portable EXE (661 KB)](https://github.com/n30nex/CartoLite/releases/download/windows-v1.1.0/CartoLite-Windows-1.1.0-x64-Portable.exe) · [1.1.0 release notes and checksums](https://github.com/n30nex/CartoLite/releases/tag/windows-v1.1.0)
 
-Windows 10 and 11 x64. Choose Canada, EastMesh or Flatus Lifir, or press **Ctrl+L** to add your own Worldwide server. The native Rust viewer uses Microsoft WebView2. For portable use, save the single EXE to a writable folder. Both downloads are unsigned. [Setup, verification and keyboard shortcuts](windows/README.md).
+The Rust viewer opens Canada by default. Press **Ctrl+L** to switch to EastMesh or Flatus Lifir, or add your own Worldwide server. Requires Windows 10 or 11 x64 and Microsoft WebView2.
+
+For portable use, save the single EXE in a writable folder. When upgrading, keep your existing `Data` folder beside it to retain saved servers and settings. Both downloads are unsigned. [Setup, verification and keyboard shortcuts](windows/README.md).
 
 ## Choose a view
 
