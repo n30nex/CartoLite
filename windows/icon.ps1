@@ -58,7 +58,7 @@ foreach ($size in $sizes) {
 }
 
 # ICO has a six-byte header and a 16-byte directory entry per PNG.
-$outputPath = Join-Path $PSScriptRoot 'CartoLite\CartoLite.ico'
+$outputPath = Join-Path $PSScriptRoot 'CartoLite.ico'
 $writer = [BinaryWriter]::new([File]::Create($outputPath))
 try {
     $writer.Write([uint16]0)

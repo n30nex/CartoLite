@@ -16,9 +16,9 @@ CartoLite turns the Canada MQTT feed into a compact live map, an interactive top
 
 ## Windows desktop
 
-[Installer](https://github.com/n30nex/CartoLite/releases/download/windows-v1.0.0/CartoLite-Windows-1.0.0-x64-Setup.exe) · [Portable ZIP](https://github.com/n30nex/CartoLite/releases/download/windows-v1.0.0/CartoLite-Windows-1.0.0-x64-Portable.zip) · [Checksums and release notes](https://github.com/n30nex/CartoLite/releases/tag/windows-v1.0.0)
+[Installer](https://github.com/n30nex/CartoLite/releases/download/windows-v1.1.0/CartoLite-Windows-1.1.0-x64-Setup.exe) · [Portable EXE](https://github.com/n30nex/CartoLite/releases/download/windows-v1.1.0/CartoLite-Windows-1.1.0-x64-Portable.exe) · [Checksums and release notes](https://github.com/n30nex/CartoLite/releases/tag/windows-v1.1.0)
 
-Windows 10 and 11 x64. Open Canada or press **Ctrl+L** to add a trusted Worldwide server. The viewer uses WebView2 and includes .NET. Both downloads are unsigned. [Setup, verification and keyboard shortcuts](windows/README.md).
+Windows 10 and 11 x64. Choose Canada, EastMesh or Flatus Lifir, or press **Ctrl+L** to add your own Worldwide server. The native Rust viewer uses Microsoft WebView2. For portable use, save the single EXE to a writable folder. Both downloads are unsigned. [Setup, verification and keyboard shortcuts](windows/README.md).
 
 ## Choose a view
 
