@@ -94,6 +94,11 @@ try {
             $served = $false
             Invoke-Button '107'
         } elseif ($served -and $stage -eq 'retry' -and $process.MainWindowTitle -ceq 'Second mesh · CartoLite') {
+            # Test native controls on both copies before checking persisted state.
+            Invoke-Button '104' # Pin
+            Invoke-Button '105' # Full screen
+            Invoke-Button '106' # Exit full screen
+            $null = Find-Control '100'
             $loaded = $true
             break
         }
@@ -132,13 +137,18 @@ try {
     }
 
     $saved = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
-    if ($saved.PSObject.Properties.Name -contains 'FixtureSeed' -or $saved.Current -cne $second -or
+    if (-not $saved.AlwaysOnTop -or -not $saved.ExamplesAdded -or $saved.PSObject.Properties.Name -contains 'FixtureSeed' -or $saved.Current -cne $second -or
         $saved.Servers.Count -ne 4 -or $saved.Servers[3].Origin -cne $second -or $saved.Servers[3].Name -cne 'Second mesh' -or
         $saved.Servers[1].Origin -ne 'https://carto.eastmesh.au' -or $saved.Servers[2].Origin -ne 'https://move.flatuslifir.is' -or
-         $saved.Servers[0].Name -cne 'Fixture' -or $saved.Servers[0].Origin -cne $origin) {
+        $saved.Servers[0].Name -cne 'Fixture' -or $saved.Servers[0].Origin -cne $origin) {
         throw 'CartoLite did not persist the selected Worldwide server.'
     }
-    Write-Host 'Verified WebView2 navigation, add and switch servers, HTTP 503 recovery, clean exit and persistence.'
+    foreach ($address in $origin, $second) {
+        $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($address)))
+        $webProfile = Join-Path $profileDir "WebView2\$($digest.Substring(0,24))"
+        if (-not (Test-Path -LiteralPath $webProfile -PathType Container)) { throw 'Missing legacy-compatible server profile.' }
+    }
+    Write-Host 'Verified server picker, community examples, HTTP 503 recovery, pin, full screen, clean exit and profile persistence.'
 } finally {
     $listener.Stop()
     foreach ($client in $clients) { $client.Dispose() }

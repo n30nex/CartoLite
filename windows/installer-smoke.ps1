@@ -64,7 +64,7 @@ try {
 Assert-RemovedViewer
 Write-Host "CartoLite $Version clean install, launch, removal and profile retention passed."
 
-# The profile from the clean launch contains only synthetic loopback servers.
+# The profile includes the two public examples. Only synthetic loopback servers have been opened.
 # Carry it through the real 1.0.0 installation and the in-place upgrade.
 $legacySetup = Join-Path ([IO.Directory]::CreateTempSubdirectory('CartoLite-upgrade-').FullName) 'CartoLite-1.0.0-Setup.exe'
 Invoke-WebRequest -Uri 'https://github.com/n30nex/CartoLite/releases/download/windows-v1.0.0/CartoLite-Windows-1.0.0-x64-Setup.exe' -OutFile $legacySetup -MaximumRetryCount 2
