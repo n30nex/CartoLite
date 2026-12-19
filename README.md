@@ -14,6 +14,12 @@ CartoLite turns the Canada MQTT feed into a compact live map, an interactive top
 
 *Screenshots use synthetic traffic. [More screenshots and verification](https://github.com/n30nex/CartoLite/releases/latest).*
 
+## Windows desktop
+
+[Installer](https://github.com/n30nex/CartoLite/releases/download/windows-v1.0.0/CartoLite-Windows-1.0.0-x64-Setup.exe) · [Portable ZIP](https://github.com/n30nex/CartoLite/releases/download/windows-v1.0.0/CartoLite-Windows-1.0.0-x64-Portable.zip) · [Checksums and release notes](https://github.com/n30nex/CartoLite/releases/tag/windows-v1.0.0)
+
+Windows 10 and 11 x64. Open Canada or press **Ctrl+L** to add a trusted Worldwide server. The viewer uses WebView2 and includes .NET. Both downloads are unsigned. [Setup, verification and keyboard shortcuts](windows/README.md).
+
 ## Choose a view
 
 | View | What you can do |

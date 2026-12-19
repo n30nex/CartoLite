@@ -5,6 +5,7 @@
 !.env.example
 **/node_modules
 web/dist
+windows
 web/playwright-report
 web/test-results
 artifacts
