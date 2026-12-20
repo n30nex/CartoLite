@@ -1,6 +1,6 @@
 # CartoLite Canada
 
-[What changed in 0.34.0](docs/releases/0.34.0.md) · [Connect MeshMapper directly](#direct-meshmapper-setup) with a regional key.
+[What changed in 0.34.1](docs/releases/0.34.1.md) · [Connect MeshMapper directly](#direct-meshmapper-setup) with a regional key.
 
 **See and hear the Canadian MeshCore network in motion.**
 
@@ -10,9 +10,16 @@ CartoLite turns the Canada MQTT feed into a compact live map, an interactive top
 
 [Repeater details](docs/repeater-inspector.md) lets you search neighbours, compare distances and inspect links. Connect MeshMapper, Beacon or both for optional radio and site records.
 
+<p align="center"><a href="docs/visual-assets.md"><img src="web/public/cartolite-cover.jpg" width="680" alt="CartoLite Canada under the northern lights, with a tower above a glacial lake"></a></p>
+
+<details>
+<summary>See the map with sample traffic</summary>
+
 ![CartoLite map with scope controls](https://github.com/n30nex/CartoLite/releases/download/v0.32.0/scope-focus-1280.png)
 
 *Screenshots use synthetic traffic. [More screenshots and verification](https://github.com/n30nex/CartoLite/releases/latest).*
+
+</details>
 
 ## Windows desktop
 
@@ -43,7 +50,7 @@ The counter at the top left tracks packets received during this visit. The arcs 
 
 <p>
   <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/live-signal.png" width="49%" alt="Live packet counter and signal arcs">
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/signal-views.png" width="49%" alt="View picker with aurora artwork">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/signal-views.png" width="49%" alt="View picker in version 0.32.0">
 </p>
 
 ## Preview your settings
@@ -89,7 +96,7 @@ CartoLite is an **MQTT client, not a broker**. A reachable MeshCore broker and i
 CartoLite can show a repeater’s radio, antenna, power, site height, reported scopes and measured mobile distances **without Beacon**. MQTT still supplies the map and links.
 
 1. Ask your [MeshMapper regional or group admin](https://wiki.meshmapper.net/api-keys/) for an **integration key** with Repeaters access and the matching region or group subdomain. Publishing observer data alone does not grant read access.
-2. Use the [0.34.0 Compose file](https://github.com/n30nex/CartoLite/releases/download/v0.34.0/compose.yml). On upgrade, keep your existing `.env`, volume and custom settings. Pin `CARTOLITE_IMAGE` to the image digest from the release manifest. If you maintain your own Compose file, pass both new variables through to the service.
+2. Use the [0.34.1 Compose file](https://github.com/n30nex/CartoLite/releases/download/v0.34.1/compose.yml). On upgrade, keep your existing `.env`, volume and custom settings. Pin `CARTOLITE_IMAGE` to the image digest from the release manifest. If you maintain your own Compose file, pass both new variables through to the service.
 3. Edit the private `.env` beside `compose.yml`. For a site at `abc.meshmapper.net`, use `abc`. Replace both example values. A blank `BEACON_ORIGIN` disables Beacon.
 
 ```dotenv
