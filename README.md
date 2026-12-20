@@ -10,9 +10,16 @@ CartoLite turns the Canada MQTT feed into a compact live map, an interactive top
 
 [Repeater details](docs/repeater-inspector.md) lets you search neighbours, compare distances and inspect links. Connect MeshMapper, Beacon or both for optional radio and site records.
 
+<p align="center"><a href="docs/visual-assets.md"><img src="web/public/cartolite-cover.jpg" width="680" alt="CartoLite Canada under the northern lights, with a tower above a glacial lake"></a></p>
+
+<details>
+<summary>See the map with sample traffic</summary>
+
 ![CartoLite map with scope controls](https://github.com/n30nex/CartoLite/releases/download/v0.32.0/scope-focus-1280.png)
 
 *Screenshots use synthetic traffic. [More screenshots and verification](https://github.com/n30nex/CartoLite/releases/latest).*
+
+</details>
 
 ## Windows desktop
 
@@ -43,7 +50,7 @@ The counter at the top left tracks packets received during this visit. The arcs 
 
 <p>
   <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/live-signal.png" width="49%" alt="Live packet counter and signal arcs">
-  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/signal-views.png" width="49%" alt="View picker with aurora artwork">
+  <img src="https://github.com/n30nex/CartoLite/releases/download/v0.32.0/signal-views.png" width="49%" alt="View picker in version 0.32.0">
 </p>
 
 ## Preview your settings
