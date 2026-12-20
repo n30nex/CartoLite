@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.34.1 · Alpine view artwork
+
+- Open the view picker to see a glacial valley on Map, an aurora-lit mesh on Netgraph and a pixel-art radio tower on Terminal.
+- The picker loads just the current view’s banner when opened. Short screens and forced-colour mode keep the space for controls.
+- New cover art appears in the README and link preview metadata.
+
+[Upgrade and rollback](docs/releases/0.34.1.md)
+
 ## 0.34.0 · Direct MeshMapper access
 
 - Show available site, radio and measured distance records directly from MeshMapper without requiring Beacon.
